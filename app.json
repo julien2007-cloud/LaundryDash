@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Laundry Dash",
+    "slug": "laundry-dash",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/app-icon.png",
+    "scheme": "laundrydash",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFFFF",
+    "ios": {
+      "bundleIdentifier": "com.laundrydash.app",
+      "supportsTablet": false,
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": {
+      "package": "com.laundrydash.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      }
+    },
+    "web": { "output": "single", "favicon": "./assets/images/app-icon.png" },
+    "plugins": [
+      "expo-router",
+      ["expo-splash-screen", { "backgroundColor": "#FFFFFF", "image": "./assets/images/splash-icon.png", "imageWidth": 220 }],
+      ["expo-location", { "locationWhenInUsePermission": "Laundry Dash uses your location to show the student when a rider will arrive, and to place a laundry on the map." }],
+      ["expo-image-picker", {
+        "cameraPermission": "Laundry Dash uses the camera for IDs and documents, and for photos of the scale or the laundry building.",
+        "photosPermission": "Laundry Dash lets you choose photos of your laundry building.",
+        "microphonePermission": false
+      }],
+      "expo-document-picker",
+      ["expo-notifications", { "icon": "./assets/images/android-notification-icon.png", "color": "#FF5A1F" }]
+    ],
+    "experiments": { "typedRoutes": true, "reactCompiler": true }
+  }
+}
