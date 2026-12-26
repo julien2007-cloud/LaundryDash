@@ -4,9 +4,10 @@ import { Pressable, View } from 'react-native';
 import { Between, Chevron, Cloth, H1, Icon, Loading, Logo, Notice, P, RoundButton, Screen, T } from '@/components/ui';
 import { useAuth, useProfile } from '@/lib/auth';
 import { useDraft } from '@/lib/draft';
-import { kg, plural } from '@/lib/format';
+import { idName, kg, plural } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
 import type { OrderStatus } from '@/lib/types';
+import { useUnreadChats } from '@/lib/use-chats';
 import { useLive } from '@/lib/use-live';
 import { useColor } from '@/lib/theme';
 
@@ -31,6 +32,7 @@ export default function AddClothes() {
     return data as { id: string; order_number: number; status: OrderStatus; paid_at: string | null }[];
   }, [{ table: 'orders', filter: `student_id=eq.${profile.id}` }]);
 
+  const chats = useUnreadChats();
   const status = profile.verification?.status;
   if (status === 'incomplete' || status === 'rejected') return <Redirect href="/student/id-photos" />;
   if (!draft.categories.length) return <Loading />;
@@ -64,11 +66,11 @@ export default function AddClothes() {
   return (
     <Screen top={<><Logo /><RoundButton icon="user" label="Account" onPress={() => router.push('/account')} /></>}
       footer={bar('See laundries', () => router.push('/student/laundries'), draft.total > 0)}>
-      {waiting && <Notice><T weight={600}>We’re checking your student ID</T><T>You can look around now and order once it’s approved.</T></Notice>}
+      {waiting && <Notice><T weight={600}>We’re checking your {idName(profile.verification?.id_type)}</T><T>You can look around now and order once it’s approved.</T></Notice>}
       {active.data?.map((o) => (
         <Pressable key={o.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/student/order/[id]', params: { id: o.id } })}
           style={{ backgroundColor: color.ink, borderRadius: 24, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-          <View style={{ flex: 1 }}><T size={17} weight={700} tone={color.white}>{o.status === 'priced' && o.paid_at ? 'Paid, washing starts soon' : NOW[o.status]}</T><T size={15} tone={color.onInk}>Order {o.order_number}</T></View>
+          <View style={{ flex: 1 }}><T size={17} weight={700} tone={color.white}>{o.status === 'priced' && o.paid_at ? 'Paid, washing starts soon' : NOW[o.status]}</T><T size={15} tone={color.onInk}>Order {o.order_number}{chats.some((c) => c.order_id === o.id) ? ', new message' : ''}</T></View>
           <Icon name="chev" size={20} tone={color.white} />
         </Pressable>
       ))}

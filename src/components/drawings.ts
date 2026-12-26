@@ -15,6 +15,7 @@ export const CLOTHES = [
 export const LOGO_MARK = "<g transform=\"translate(6 0) skewX(-7)\"><path d=\"M42 18H50Q58 29 66 18H74L93 34L84 47L76 42V84H40V42L32 47L23 34Z\" fill=\"#141416\" stroke=\"#141416\" stroke-width=\"6\" stroke-linejoin=\"round\"/><path d=\"M14 58H29M20 70H29M8 82H29\" stroke=\"#FF5A1F\" stroke-width=\"7\" stroke-linecap=\"round\" fill=\"none\"/></g>";
 
 export const ICONS = {
+  "cash": "<rect x=\"2.500\" y=\"6\" width=\"19\" height=\"12\" rx=\"2.500\"/><circle cx=\"12\" cy=\"12\" r=\"2.600\"/><path d=\"M6 12h.010M18 12h.010\"/>",
   "eye": "<path d=\"M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
   "eyeOff": "<path d=\"M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M4 20L20 4\"/>",
   "moon": "<path d=\"M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z\"/>",
@@ -28,6 +29,8 @@ export const ICONS = {
   "plus": "<path d=\"M12 5v14M5 12h14\"/>",
   "minus": "<path d=\"M5 12h14\"/>",
   "cam": "<path d=\"M4 8h4l1.5-2.5h5L16 8h4v11H4z\"/><circle cx=\"12\" cy=\"13\" r=\"3.3\"/>",
+  "chat": "<path d=\"M4 5.500h16v11h-9l-4 3.500v-3.500H4z\"/>",
+  "send": "<path d=\"M12 19V5M6 11l6-6 6 6\"/>",
   "phone": "<path d=\"M5 4h4l1.5 5-2.3 1.6a12 12 0 0 0 5.2 5.2L15 13.5l5 1.5v4c0 .6-.4 1-1 1C11 20 4 13 4 5c0-.6.4-1 1-1z\"/>",
   "bell": "<path d=\"M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 21h4\"/>",
   "bag": "<path d=\"M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0\"/>",

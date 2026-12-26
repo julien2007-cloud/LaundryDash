@@ -69,7 +69,7 @@ test('full order, start to finish', async () => {
   await fails(get(u.fold, o), /not found/); // the laundry sees nothing until it is placed
 
   const f = await offer(u.daniel);
-  assert.equal(f.hostel, 'Unity Hall');
+  assert.equal(f.hostel, 'Legon Hall');
   assert.equal(JSON.stringify(f).includes('lat'), false);
   assert.equal(JSON.stringify(f).includes('phone'), false);
   assert.equal(await answer(u.daniel), 'accepted');
@@ -82,9 +82,14 @@ test('full order, start to finish', async () => {
   assert.equal(JSON.stringify(home).includes('price'), false);
 
   // Location: Maya can follow, Sam can't.
-  await rpc(u.daniel, 'report_location', { p_lat: 6.676, p_lng: -1.575 });
-  assert.equal((await u.maya.from('rider_locations').select()).data.length, 1);
-  assert.equal((await u.sam.from('rider_locations').select()).data.length, 0);
+  const place = (who) => who.from('rider_locations').select('rider_id, lat, lng, updated_at');
+  await rpc(u.daniel, 'report_location', { p_lat: 5.645, p_lng: -0.18, p_minutes: { [trip.id]: 6, laundry: 14 } });
+  assert.equal((await place(u.maya)).data.length, 1);
+  assert.equal((await place(u.sam)).data.length, 0);
+  assert.ok((await u.maya.from('rider_locations').select('arrivals')).error); // it covers other students' orders too
+  assert.equal((await rpc(u.maya, 'rider_on_map', { p_order: o })).minutes, 6);
+  assert.equal(await rpc(u.sam, 'rider_on_map', { p_order: o }), null);
+  assert.equal((await rpc(u.fold, 'laundry_map')).riders[0].minutes, 14);
 
   await step(u.daniel, trip.id, 'arrived');
   await fails(step(u.daniel, trip.id, 'collected'), /confirm the count/);
@@ -102,7 +107,7 @@ test('full order, start to finish', async () => {
   assert.deepEqual([v.estimated_low, v.estimated_high], [4200, 5500]); // follows the corrected count
   assert.deepEqual(v.items.map((x) => [x.name, x.ordered_quantity, x.quantity]), [['T-shirt', 4, 5], ['Jeans', 2, 2], ['Pair of socks', 3, 3], ['Bath towel', 1, 0]]);
   await step(u.daniel, trip.id, 'collected');
-  assert.equal((await u.maya.from('rider_locations').select()).data.length, 0); // not followed to the laundry
+  assert.equal((await place(u.maya)).data.length, 0); // not followed to the laundry
   await fails(rpc(u.maya, 'cancel_order', { p_order: o }), /too late/);
   await step(u.daniel, trip.id, 'done');
 
@@ -278,7 +283,8 @@ test('payments: wrong amount is refused, a second payment is flagged', async () 
 test('a new student must be approved before ordering, and can delete the account', async () => {
   const c = make(env.ANON_KEY);
   const phone = `23355${Math.floor(1e6 + Math.random() * 9e6)}`;
-  const { data, error } = await c.auth.signUp({ phone, password: 'laundry123', options: { data: { full_name: 'New Person', student_number: '99', hostel_id: '00000000-0000-0000-0000-0000000000a1', room: '1', role: 'laundry' } } });
+  const { data: hall } = await c.from('hostels').select('id').eq('name', 'Legon Hall').single();
+  const { data, error } = await c.auth.signUp({ phone, password: 'laundry123', options: { data: { full_name: 'New Person', student_number: '99', hostel_id: hall.id, room: '1', role: 'laundry' } } });
   assert.equal(error, null);
   assert.equal((await c.from('profiles').select().single()).data.role, 'student');
   await online(['daniel']);
@@ -287,7 +293,9 @@ test('a new student must be approved before ordering, and can delete the account
   const paths = ['front', 'back'].map((s) => `${data.user.id}/${s}.png`);
   for (const p of paths) assert.equal((await c.storage.from('student-ids').upload(p, PNG, { contentType: 'image/png' })).error, null);
   assert.ok((await u.maya.storage.from('student-ids').download(paths[0])).error);
-  await rpc(c, 'submit_student_id', { p_front: paths[0], p_back: paths[1] });
+  // Without a student ID, a Ghana Card does.
+  await fails(rpc(c, 'submit_student_id', { p_front: paths[0], p_back: paths[1], p_type: 'ghana_card', p_number: '99' }), /Ghana Card number/);
+  await rpc(c, 'submit_student_id', { p_front: paths[0], p_back: paths[1], p_type: 'ghana_card', p_number: 'GHA-000000000-0' });
   sql(`select approve_student('0${phone.slice(3)}')`);
   const o = await order(c);
   await fails(rpc(c, 'delete_my_account'), /finished/);

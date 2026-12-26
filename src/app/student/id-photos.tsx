@@ -3,40 +3,51 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useAction } from '@/components/toast';
-import { Button, Icon, Notice, RoundButton, Screen, T } from '@/components/ui';
+import { Button, Icon, IdFields, Notice, RoundButton, Screen, T } from '@/components/ui';
 import { useAuth, useProfile } from '@/lib/auth';
+import { idName, idNumber } from '@/lib/format';
 import { takePhoto, uploadPhoto, type Photo } from '@/lib/photo';
 import { call } from '@/lib/supabase';
 import { useColor } from '@/lib/theme';
+import type { IdType } from '@/lib/types';
+
+type Side = 'front' | 'back';
 
 export default function IdPhotos() {
   const color = useColor();
   const profile = useProfile();
   const { refresh, signOut } = useAuth();
-  const [photos, setPhotos] = useState<{ front?: Photo; back?: Photo }>({});
+  const sent = profile.verification;
+  const [type, setType] = useState<IdType>(sent?.id_type ?? 'student_id');
+  // Each card keeps its own number and photos, so changing your mind loses nothing.
+  const [numbers, setNumbers] = useState<Partial<Record<IdType, string>>>({ [type]: sent?.student_number ?? '' });
+  const [taken, setTaken] = useState<Partial<Record<`${IdType} ${Side}`, Photo>>>({});
+  const photos = { front: taken[`${type} front`], back: taken[`${type} back`] };
   const { busy, run } = useAction();
 
-  const take = (side: 'front' | 'back') => run(side, async () => {
+  const take = (side: Side) => run(side, async () => {
     const photo = await takePhoto();
-    if (photo) setPhotos((p) => ({ ...p, [side]: photo }));
+    if (photo) setTaken((p) => ({ ...p, [`${type} ${side}`]: photo }));
   });
   const send = () => run('send', async () => {
     if (!photos.front || !photos.back) return;
+    const p_number = idNumber(type, numbers[type] ?? '');
     const [p_front, p_back] = await Promise.all([
       uploadPhoto('student-ids', profile.id, 'front', photos.front),
       uploadPhoto('student-ids', profile.id, 'back', photos.back),
     ]);
-    await call('submit_student_id', { p_front, p_back });
+    await call('submit_student_id', { p_front, p_back, p_type: type, p_number });
     await refresh();
     router.replace('/student');
   });
 
   return (
     <Screen back={() => run('out', signOut)} top={<RoundButton icon="user" label="Account" onPress={() => router.push('/account')} />}
-      title="Add your student ID" sub="We use it to confirm you’re a student here."
+      title={`Add your ${idName(type)}`} sub={type === 'ghana_card' ? 'We use it to confirm who you are.' : 'We use it to confirm you’re a student here. No student ID? Use your Ghana Card.'}
       footer={<Button title="Send my ID" disabled={!photos.front || !photos.back} busy={busy === 'send'} onPress={send} />}>
-      {profile.verification?.status === 'rejected' && <Notice><T weight={600}>We couldn’t approve your last photos</T><T>{profile.verification.note ?? 'Please take clearer ones.'}</T></Notice>}
+      {sent?.status === 'rejected' && <Notice><T weight={600}>We couldn’t approve your last photos</T><T>{sent.note ?? 'Please take clearer ones.'}</T></Notice>}
       <View style={{ gap: 12 }}>
+        <IdFields type={type} onType={setType} number={numbers[type] ?? ''} onNumber={(n) => setNumbers((x) => ({ ...x, [type]: n }))} />
         {(['front', 'back'] as const).map((side) => {
           const photo = photos[side];
           return (

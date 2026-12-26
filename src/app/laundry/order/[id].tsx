@@ -8,7 +8,7 @@ import { useAction } from '@/components/toast';
 import {
   Between, BigNumber, Button, Card, Countdown, DoneScreen, H2, Icon, ItemList, KgInput, Line, ListRow, Loading, Person, Row, Screen, Square, T, TotalRow,
 } from '@/components/ui';
-import { cedi, cediExact, firstName, itemCount, kg, parseKg, plural, range, time, total } from '@/lib/format';
+import { cedi, cediExact, day, firstName, itemCount, kg, parseKg, plural, range, time, total } from '@/lib/format';
 import { takePhoto, uploadPhoto, type Photo } from '@/lib/photo';
 import { call } from '@/lib/supabase';
 import type { Order } from '@/lib/types';
@@ -16,7 +16,8 @@ import { useLive } from '@/lib/use-live';
 import { useColor } from '@/lib/theme';
 
 type Props = { o: Order; reload: () => Promise<void> };
-const home = () => router.dismissTo('/laundry');
+/** Back to the tab it was opened from: Orders or Sales. */
+const home = () => (router.canGoBack() ? router.back() : router.replace('/laundry'));
 
 export default function LaundryOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -39,7 +40,7 @@ export default function LaundryOrderScreen() {
     case 'cancelled': return <Screen back={home} title="Order cancelled" sub={`The student cancelled order ${o.order_number} before pickup.`} />;
     default: return (
       <DoneScreen back={home} title={`Order ${o.order_number} is ${o.status === 'delivered' ? 'complete' : 'on its way'}`}
-        sub={o.status === 'delivered' ? `Delivered to ${o.hostel.name} at ${time(o.delivered_at!)}.` : `${firstName(o.trip?.rider_name)} is taking it back to ${o.hostel.name}.`} footer={<Button title="Back to orders" onPress={home} />}>
+        sub={o.status === 'delivered' ? `Delivered to ${o.hostel.name}, ${day(o.delivered_at!)}.` : `${firstName(o.trip?.rider_name)} is taking it back to ${o.hostel.name}.`} footer={<Button title="Done" onPress={home} />}>
         <Card><Row label="Student" value={o.student?.name ?? 'Student'} /><Row label="Weight" value={kg(o.final_kg!)} /><Row label="Student paid" value={cediExact(o.final_price!)} /><Row label="You receive" value={cediExact(o.laundry_amount!)} />{o.trip?.collected_at && <Row label="Handed over" value={time(o.trip.collected_at)} />}</Card>
       </DoneScreen>
     );

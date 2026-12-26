@@ -36,7 +36,7 @@ export default function Account() {
       <Card>
         <Row label="Phone" value={showPhone(profile.phone)} />
         {student && profile.hostel && <Row label="Hall" value={profile.hostel.name} />}
-        {student && profile.verification && <Row label="Student ID" value={ID_STATUS[profile.verification.status]} />}
+        {student && profile.verification && <Row label={profile.verification.id_type === 'ghana_card' ? 'Ghana Card' : 'Student ID'} value={ID_STATUS[profile.verification.status]} />}
       </Card>
       <DarkModeRow />
       {student && <ListRow title="Your orders" right={<Chevron />} onPress={() => router.push('/student/orders')} />}

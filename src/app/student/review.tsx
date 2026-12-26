@@ -3,7 +3,7 @@ import { useAction } from '@/components/toast';
 import { Button, Card, ClothesTiles, Line, Notice, P, Route, Row, Screen, T, TotalRow } from '@/components/ui';
 import { useAuth, useProfile } from '@/lib/auth';
 import { useDraft } from '@/lib/draft';
-import { cedi, cediExact, hours, kg, priceRange, toItems } from '@/lib/format';
+import { cedi, cediExact, hours, idName, kg, priceRange, toItems } from '@/lib/format';
 import { call } from '@/lib/supabase';
 
 export default function Review() {
@@ -24,7 +24,7 @@ export default function Review() {
   });
   return (
     <Screen back title="Review your order" footer={<Button title="Place order" disabled={blocked} busy={busy === 'send'} onPress={send} />}>
-      {blocked && <Notice><T weight={600}>We’re still checking your student ID</T><T>You can place this order once it’s approved.</T></Notice>}
+      {blocked && <Notice><T weight={600}>We’re still checking your {idName(profile.verification?.id_type)}</T><T>You can place this order once it’s approved.</T></Notice>}
       <Card>
         <Route from={{ title: profile.hostel?.name ?? '', sub: 'Pickup and return' }} to={{ title: l.name, sub: `Ready about ${hours(service.wash_minutes)} after washing starts` }} />
       </Card>

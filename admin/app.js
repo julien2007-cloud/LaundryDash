@@ -94,6 +94,7 @@
   const back = (to, text) => h('a', { class: 'back', href: `#/${to}` }, `← ${text}`);
   const card = (title, ...body) => h('section', { class: 'card' }, title && h('h2', null, title), body);
   const facts = (...rows) => h('dl', null, rows.filter(Boolean).map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v === null || v === undefined || v === '' ? '–' : v))));
+  const ID_NAME = (v) => (v.id_type === 'ghana_card' ? 'Ghana Card' : 'Student ID');
   const link = (to, text) => h('a', { href: `#/${to}` }, text || '–');
   const mapLink = (p, text) => (p && p.lat !== null ? h('a', { href: `https://www.google.com/maps/search/?api=1&query=${Number(p.lat)},${Number(p.lng)}`, target: '_blank', rel: 'noopener noreferrer' }, text) : '–');
   const callLink = (p) => (p ? h('a', { href: `tel:+${p.replace(/\D/g, '').replace(/^0/, '233')}` }, phone(p)) : '–');
@@ -329,8 +330,8 @@
     students: {
       live: true, load: (_, q) => call('admin_students', { p_filter: q.filter, p_search: q.search, p_limit: q.limit }),
       draw: (d, _, q) => [
-        head('Students'), filters(q, [['all', 'All'], ['pending', 'To check'], ['approved', 'Approved'], ['rejected', 'Asked to change'], ['incomplete', 'No ID sent']], 'Name, phone, student ID, hall'),
-        table(d.rows, [['Student', (s) => link(`students/${s.id}`, s.name || 'No name')], ['ID check', (s) => pill(s.status)], ['Student ID', (s) => s.student_number || '–'], ['Hall', (s) => s.hall ?? '–'], ['Phone', (s) => phone(s.phone)], ['Orders', (s) => s.orders, 'num'], ['Joined', (s) => when(s.created_at), 'num']], 'No students here.'),
+        head('Students'), filters(q, [['all', 'All'], ['pending', 'To check'], ['approved', 'Approved'], ['rejected', 'Asked to change'], ['incomplete', 'No ID sent']], 'Name, phone, ID number, hall'),
+        table(d.rows, [['Student', (s) => link(`students/${s.id}`, s.name || 'No name')], ['ID check', (s) => pill(s.status)], ['ID', (s) => ID_NAME(s)], ['Number on it', (s) => s.student_number || '–'], ['Hall', (s) => s.hall ?? '–'], ['Phone', (s) => phone(s.phone)], ['Orders', (s) => s.orders, 'num'], ['Joined', (s) => when(s.created_at), 'num']], 'No students here.'),
         more(d, q),
       ],
     },
@@ -342,10 +343,10 @@
         const send = (yes, note) => call('admin_review_student', { p_student: id, p_approve: yes, p_note: note, p_updated_at: v.updated_at });
         return [
           back('students', 'All students'), head(s.name || 'No name', pill(v.status)),
-          v.status === 'pending' && review({ title: 'Check this student’s ID', hint: 'The name and number on the card should match what they typed.', approve: 'Approve this student', reject: 'Ask for a change', onApprove: () => send(true, ''), onReject: (note) => send(false, note) }),
+          v.status === 'pending' && review({ title: 'Check this student’s ID', hint: v.id_type === 'ghana_card' ? 'They have no student ID, so they sent a Ghana Card. The name and number on it should match what they typed. It shows who they are, not that they study here.' : 'The name and number on the card should match what they typed.', approve: 'Approve this student', reject: 'Ask for a change', onApprove: () => send(true, ''), onReject: (note) => send(false, note) }),
           h('div', { class: 'cols' },
-            card('Student', facts(['Student ID', v.student_number], ['Hall', s.hall], ['Phone', callLink(s.phone)], ['Joined', when(s.created_at)], v.note && ['You asked for', v.note])),
-            card('Student ID photos', h('div', { class: 'photos' }, photo('student-ids', v.front_photo, 'Front'), photo('student-ids', v.back_photo, 'Back')))),
+            card('Student', facts([`${ID_NAME(v)} number`, v.student_number], ['Hall', s.hall], ['Phone', callLink(s.phone)], ['Joined', when(s.created_at)], v.note && ['You asked for', v.note])),
+            card(`${ID_NAME(v)} photos`, h('div', { class: 'photos' }, photo('student-ids', v.front_photo, 'Front'), photo('student-ids', v.back_photo, 'Back')))),
           h('section', null, h('h2', null, 'Orders'), orderTable(s.orders, 'No orders yet.', ['Student'])),
         ];
       },

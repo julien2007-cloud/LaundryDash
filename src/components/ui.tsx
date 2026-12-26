@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { initials, itemCount, plural, showPhone, time } from '@/lib/format';
 import { useNow } from '@/lib/use-live';
-import type { Channel, Item } from '@/lib/types';
+import type { Channel, IdType, Item } from '@/lib/types';
 import { CLOTHES, ICONS, LOGO_MARK } from './drawings';
 import { SheetTheme, useColor, useTheme } from '@/lib/theme';
 
@@ -97,12 +97,14 @@ export function ConfirmButton({ confirm, ...props }: ButtonProps & { confirm: st
   const [sure, setSure] = useState(false);
   return <Button kind="soft" {...props} title={sure ? confirm : props.title} label={undefined} onPress={() => (sure ? props.onPress?.() : setSure(true))} />;
 }
-export function RoundButton({ icon, label, onPress, dark, size = 48 }: { icon: IconName; label: string; onPress: () => void; dark?: boolean; size?: number }) {
+/** `badge` is a small number on the corner, like unread messages. */
+export function RoundButton({ icon, label, onPress, dark, size = 48, badge, disabled }: { icon: IconName; label: string; onPress: () => void; dark?: boolean; size?: number; badge?: number; disabled?: boolean }) {
   const color = useColor();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={(48 - size) / 2}
-      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, backgroundColor: dark ? color.ink : color.soft, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
-      <Icon name={icon} size={Math.round(size * 0.46)} tone={dark ? color.white : color.ink} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={(48 - size) / 2}
+      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, backgroundColor: dark && !disabled ? color.ink : color.soft, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+      <Icon name={icon} size={Math.round(size * 0.46)} tone={disabled ? color.muted : dark ? color.white : color.ink} />
+      {badge ? <View style={[s.badge, { backgroundColor: color.orange }]}><T size={13} weight={700} tone={color.onOrange} maxFontSizeMultiplier={1}>{badge > 9 ? '9+' : badge}</T></View> : null}
     </Pressable>
   );
 }
@@ -186,6 +188,12 @@ export function MapScreen({ map, over, children }: { map: ReactNode; over?: Reac
       <Sheet>{children}</Sheet>
     </View>
   );
+}
+/** OpenStreetMap asks for its name wherever its roads are shown. */
+export function RoadCredit() {
+  const color = useColor();
+  // Above the panel, which covers the bottom 24 of the map.
+  return <View pointerEvents="none" style={{ position: 'absolute', right: 10, bottom: 32, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: color.sheet }}><T size={11} tone={color.muted}>Roads © OpenStreetMap</T></View>;
 }
 export function Sheet({ children }: { children: ReactNode }) {
   const color = useColor();
@@ -286,6 +294,16 @@ export function Pills<V>({ label, options, value, onChange }: { label: string; o
     </View>
   );
 }
+/** Student ID or Ghana Card, and the number on it. */
+export function IdFields({ type, onType, number, onNumber }: { type: IdType; onType: (t: IdType) => void; number: string; onNumber: (n: string) => void }) {
+  const card = type === 'ghana_card';
+  return (
+    <>
+      <Pills<IdType> label="ID to use" options={[['student_id', 'Student ID'], ['ghana_card', 'Ghana Card']]} value={type} onChange={(t) => t !== type && onType(t)} />
+      <Field label={card ? 'Ghana Card number' : 'Student ID number'} placeholder={card ? 'GHA-000000000-0' : undefined} value={number} onChangeText={onNumber} autoCapitalize="characters" autoCorrect={false} maxLength={card ? 20 : 40} />
+    </>
+  );
+}
 /** Looks like a field and opens its choices below itself. */
 export function Select<V>({ label, options, value, placeholder, onChange, style }: { label: string; options: (readonly [V, string])[]; value: V | null; placeholder: string; onChange: (v: V) => void; style?: StyleProp<ViewStyle> }) {
   const color = useColor();
@@ -298,7 +316,7 @@ export function Select<V>({ label, options, value, placeholder, onChange, style 
         <View style={[s.between, { minHeight: 36 }]}><T size={18} weight={600} tone={chosen ? color.ink : color.muted}>{chosen ?? placeholder}</T><View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}><Chevron /></View></View>
       </Pressable>
       {open && (
-        <ScrollView nestedScrollEnabled style={{ maxHeight: 220, borderTopWidth: 1, borderColor: color.line }}>
+        <ScrollView nestedScrollEnabled style={{ maxHeight: 316, borderTopWidth: 1, borderColor: color.line }}>
           {options.map(([v, title]) => (
             <Pressable key={title} accessibilityRole="menuitem" onPress={() => { onChange(v); setOpen(false); }} style={{ minHeight: 48, justifyContent: 'center' }}>
               <T size={17} weight={v === value ? 700 : 500}>{title}</T>
@@ -381,12 +399,19 @@ export const BigNumber = ({ label, n }: { label: string; n: number | string }) =
   </Card>
 );
 };
+export const openChat = (trip: string) => router.push({ pathname: '/chat/[trip]', params: { trip } });
 export const callPhone = (phone: string) => Linking.openURL(`tel:+${phone.replace(/\D/g, '').replace(/^0/, '233')}`);
-export const Person = ({ name, sub, phone, left }: { name?: string | null; sub: string; phone?: string | null; left?: ReactNode }) => {
+/** With `trip`, there is a button to chat with them too. */
+export const Person = ({ name, sub, phone, left, trip, unread = 0 }: { name?: string | null; sub: string; phone?: string | null; left?: ReactNode; trip?: string; unread?: number }) => {
   const color = useColor();
   return (
   <ListRow left={left ?? <Square bg={color.peach}>{initials(name)}</Square>} title={name || 'Student'} sub={sub}
-    right={phone ? <RoundButton icon="phone" dark label={`Call ${name ?? ''} on ${showPhone(phone)}`} onPress={() => callPhone(phone)} /> : undefined} />
+    right={phone ? (
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {trip && <RoundButton icon="chat" badge={unread} label={`Message ${name ?? ''}${unread ? `, ${unread} new` : ''}`} onPress={() => openChat(trip)} />}
+        <RoundButton icon="phone" dark label={`Call ${name ?? ''} on ${showPhone(phone)}`} onPress={() => callPhone(phone)} />
+      </View>
+    ) : undefined} />
 );
 };
 const STEPS: [string, string, IconName][] = [['Ordered', 'Ordered', 'bag'], ['Picked up', 'Picked up', 'bike'], ['Washing', 'Washed', 'wash'], ['Delivered', 'Returning', 'home']];
@@ -504,6 +529,7 @@ export function DoneScreen({ title, sub, back, children, footer }: { title: stri
 
 const s = StyleSheet.create({
   fill: { flex: 1 },
+  badge: { position: 'absolute', top: -4, right: -4, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
   logo: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   button: { minHeight: 58, borderRadius: 29, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
@@ -516,3 +542,5 @@ const s = StyleSheet.create({
   digit: { flex: 1, height: 96, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   strip: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });
+/** The look of typed text, for a field that is not a `Field`. */
+export const fieldText: TextStyle = { fontFamily: face[500], fontSize: 17, lineHeight: 23, outlineWidth: 0 };

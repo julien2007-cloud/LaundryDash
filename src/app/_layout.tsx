@@ -41,6 +41,7 @@ function Navigator() {
       <Stack.Protected guard={role === 'student'}><Stack.Screen name="student" /></Stack.Protected>
       <Stack.Protected guard={role === 'rider'}><Stack.Screen name="rider" /></Stack.Protected>
       <Stack.Protected guard={role === 'laundry'}><Stack.Screen name="laundry" /></Stack.Protected>
+      <Stack.Protected guard={role === 'student' || role === 'rider'}><Stack.Screen name="chat/[trip]" /></Stack.Protected>
       <Stack.Protected guard={Boolean(role)}><Stack.Screen name="account" /></Stack.Protected>
     </Stack>
     </>

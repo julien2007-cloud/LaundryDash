@@ -32,7 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId) return;
     const [p, s] = await Promise.all([
       supabase.from('profiles')
-        .select('id, role, full_name, phone, room, hostel:hostels(id, name), verification:student_verifications(status, note)')
+        .select('id, role, full_name, phone, room, hostel:hostels(id, name), verification:student_verifications(*)')
         .eq('id', userId).maybeSingle(),
       supabase.from('app_settings').select('weight_limit_percent, require_verified_student, test_payments').single(),
     ]);

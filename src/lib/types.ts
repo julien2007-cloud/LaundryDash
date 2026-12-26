@@ -11,10 +11,12 @@ export type ClothingItem = { id: number; category_id: number; name: string; esti
 export type Category = { id: number; name: string; items: ClothingItem[] };
 
 export type Settings = { weight_limit_percent: number; require_verified_student: boolean; test_payments: boolean };
+/** What a student proves who they are with. */
+export type IdType = 'student_id' | 'ghana_card';
 export type Profile = {
   id: string; role: Role; full_name: string; phone: string; room: string;
   hostel: { id: string; name: string } | null;
-  verification: { status: 'incomplete' | 'pending' | 'approved' | 'rejected'; note: string | null } | null;
+  verification: { status: 'incomplete' | 'pending' | 'approved' | 'rejected'; note: string | null; student_number: string; id_type?: IdType } | null;
 };
 /** One service a laundry offers. The first, with no id, is wash and fold at the laundry's own price. */
 export type Package = { id: string | null; name: string; price_per_kg: number; wash_minutes: number };
@@ -74,9 +76,18 @@ export type Trip = {
   /** Only on a return trip: when the order was collected from the student and dropped at the laundry. */
   picked_up_at?: string | null; dropped_at?: string | null;
 };
+/** The part of a trip that says where the rider goes. */
+export type RouteTrip = Pick<Trip, 'id' | 'kind' | 'status' | 'arrived_at' | 'order_number' | 'hostel'>;
 export type RiderHome = {
+  vehicle?: Vehicle | null;
   is_online: boolean; is_paused: boolean; setup_done: boolean; laundry: Place & { phone: string }; trips_today: number; offers: Offer[]; trips: Trip[];
 };
+export type ChatMessage = { id: number; mine: boolean; body: string; at: string; seen: boolean };
+/** The other person's number and photo come only while the trip is on. */
+export type Chat = {
+  order_number: number; open: boolean; with_rider: boolean; name: string | null; phone: string | null; photo: string | null; messages: ChatMessage[];
+};
+export type UnreadChat = { trip_id: string; order_id: string; order_number: number; name: string; unread: number };
 export type Vehicle = 'motorbike' | 'car' | 'bicycle' | 'foot';
 export type RiderFile = 'photo' | 'ghana_card_front' | 'ghana_card_back' | 'licence' | 'insurance' | 'courier_licence';
 export type RiderStep = 'photo' | 'card' | 'travel' | 'emergency';
@@ -92,6 +103,13 @@ export type LaundryRider = {
   id: string; name: string; phone: string; photo: string | null; vehicle: Vehicle | null; setup_done: boolean; is_online: boolean; is_paused: boolean; joined_at: string;
   trips_today: number; trips_week: number; current: RiderTrip[];
 };
+/** The laundry's riders who are on a trip. `place` is null until the rider's phone has sent one, `minutes` is until they are at the laundry. */
+export type LaundryMap = {
+  laundry: Place;
+  riders: { id: string; name: string; phone: string; vehicle: Vehicle | null; trips: RouteTrip[]; place: Point | null; updated_at: string | null; minutes: number | null }[];
+};
+/** The rider on their way to the student. */
+export type RiderOnMap = Point & { updated_at: string; vehicle: Vehicle | null; minutes: number | null; other_stop_first: boolean };
 export type RiderInvite = { id: string; name: string; phone: string; code: string; expires_at: string; usable: boolean };
 export type LaundryRiders = { riders: LaundryRider[]; invites: RiderInvite[] };
 export type RiderDetails = LaundryRider & {
@@ -100,6 +118,14 @@ export type LaundryOrder = {
   id: string; order_number: number; status: OrderStatus; student_name: string | null; item_count: number;
   paid_at: string | null; final_kg: number | null; final_price: number | null; wash_ends_at: string | null;
   trip_status: TripStatus | null;
+};
+/** Money in pesewas. Days run from midnight to midnight in Ghana, and look like 2026-12-25. */
+export type LaundrySales = {
+  today: string; day: string;
+  days: { day: string; orders: number; students_paid: number; commission: number; laundry_gets: number }[];
+  month: { orders: number; laundry_gets: number };
+  /** The paid orders of `day`. */
+  orders: { id: string; order_number: number; student_name: string | null; paid_at: string; final_kg: number; laundry_amount: number }[];
 };
 export type LaundryHome = {
   laundry: { id: string; name: string; status: LaundryStatus; is_open: boolean; price_per_kg: number | null; wash_minutes: number };

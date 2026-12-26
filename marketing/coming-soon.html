@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Laundry Dash coming soon flyer</title>
+<style>
+@font-face{font-family:Fig;font-weight:600;src:url(../node_modules/@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf)}
+@font-face{font-family:Fig;font-weight:800;src:url(../node_modules/@expo-google-fonts/figtree/800ExtraBold/Figtree_800ExtraBold.ttf)}
+@page{size:210mm 297mm;margin:0}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+/* 1u is 1/100 of the flyer's width. */
+body{--u:1vw;font:600 calc(3.3*var(--u))/1.25 Fig,sans-serif;color:#141416;background:#FF5A1F;display:flex;flex-direction:column;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+header{display:flex;align-items:center;gap:calc(1.4*var(--u));padding:calc(5.5*var(--u)) calc(6*var(--u)) 0;font-weight:800;font-size:calc(5.4*var(--u));letter-spacing:-.035em;line-height:1}
+header svg{width:calc(11*var(--u));height:calc(8.3*var(--u));margin-left:calc(-.3*var(--u))}
+.hero{flex:1;min-height:0;width:100%;display:block}
+.hero text{font:800 11.4px Fig,sans-serif;letter-spacing:-.045em;fill:#fff}
+section{background:#fff;padding:calc(5.2*var(--u)) calc(6*var(--u)) calc(5.6*var(--u))}
+h1{font-weight:800;font-size:calc(7.5*var(--u));line-height:1.02;letter-spacing:-.04em;text-wrap:balance}
+li{text-wrap:balance}
+ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:calc(3*var(--u));margin-top:calc(4.4*var(--u))}
+li svg{display:block;width:calc(9.5*var(--u));height:calc(9.5*var(--u));padding:calc(2*var(--u));margin-bottom:calc(1.6*var(--u));border-radius:calc(2.8*var(--u));background:#141416;fill:none;stroke:#fff;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+@media (min-aspect-ratio:7/10) and (max-aspect-ratio:72/100){header{padding-top:calc(6.5*var(--u))}}
+@media (max-aspect-ratio:6/10){header{padding-top:calc(13*var(--u))}section{padding-bottom:calc(13*var(--u))}h1{font-size:calc(8.6*var(--u))}body{font-size:calc(3.7*var(--u))}}
+</style>
+<body>
+<header><svg viewBox="-3 12 103 78"><g transform="translate(6 0) skewX(-7)"><path d="M42 18H50Q58 29 66 18H74L93 34L84 47L76 42V84H40V42L32 47L23 34Z" fill="#141416" stroke="#141416" stroke-width="6" stroke-linejoin="round"/><path d="M14 58H29M20 70H29M8 82H29" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none"/></g></svg>Laundry Dash</header>
+<svg class="hero" viewBox="7 10 96 81" role="img" aria-label="A T-shirt racing along, with Coming soon printed on it">
+  <g transform="translate(6 0) skewX(-7)">
+    <path d="M-60 57H27M-60 68.500H21M-60 80H25" stroke="#fff" stroke-width="5.500" stroke-linecap="round" fill="none"/>
+    <path d="M42 18H50Q58 29 66 18H74L93 34L84 47L76 42V84H40V42L32 47L23 34Z" transform="translate(-4 3)" fill="#D9430F" stroke="#D9430F" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M48 15Q58 18.500 68 15L64 27H52Z" fill="#3A3B41"/>
+    <path d="M42 18H50Q58 29 66 18H74L93 34L84 47L76 42V84H40V42L32 47L23 34Z" fill="#141416" stroke="#141416" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M40 42L43.500 33M76 42L72.500 33" stroke="#3A3B41" stroke-width=".7" stroke-linecap="round" fill="none"/>
+    <path d="M48.300 18.200Q58 32.500 67.700 18.200" stroke="#3A3B41" stroke-width=".7" stroke-linecap="round" fill="none"/>
+    <path d="M23.200 38.300L30.600 49M92.800 38.300L84.600 49.600M37.800 83.600H78.200" stroke="#3A3B41" stroke-width=".7" stroke-linecap="round" stroke-dasharray="1.600 1.500" fill="none"/>
+    <text x="58" y="56" text-anchor="middle">Coming</text>
+    <text x="58" y="66.800" text-anchor="middle">soon</text>
+  </g>
+</svg>
+<section>
+  <h1>Laundry pickup and delivery at Legon</h1>
+  <ul>
+    <li><svg viewBox="0 0 24 24"><path d="M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0"/></svg>A rider collects from your hall</li>
+    <li><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="13.500" r="4.500"/><path d="M8 6.500h.1M11 6.500h.1"/></svg>Your chosen laundry washes it</li>
+    <li><svg viewBox="0 0 24 24"><circle cx="6" cy="16" r="3"/><circle cx="18" cy="16" r="3"/><path d="M6 16l3-6h5l4 6M14 10l-1.500-4H16M7 10h4"/></svg>Clean clothes come back to you</li>
+  </ul>
+</section>
+</body>
+</html>

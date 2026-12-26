@@ -5,7 +5,7 @@ import { PrivatePhoto } from '@/components/private-photo';
 import { useAction } from '@/components/toast';
 import { Button, Card, Field, Icon, Line, ListRow, Loading, P, Screen, Select, Square, T, Tick, type IconName } from '@/components/ui';
 import { useProfile } from '@/lib/auth';
-import { ghanaPhone, showPhone } from '@/lib/format';
+import { ghanaPhone, idNumber, showPhone } from '@/lib/format';
 import { takePhoto, uploadPhoto } from '@/lib/photo';
 import { call, supabase } from '@/lib/supabase';
 import type { RiderFile, RiderSetup, RiderStep, Vehicle } from '@/lib/types';
@@ -104,11 +104,10 @@ function GhanaCard({ data, reload }: Props) {
   const { busy, take } = useTake(reload);
   const [number, setNumber] = useState(data.ghana_card_number);
   const save = async () => {
-    const digits = number.replace(/\D/g, '');
-    if (!/^(GHA)?[\s-]*[\d\s-]+$/i.test(number.trim()) || digits.length !== 10) throw new Error('Enter your Ghana Card number, like GHA-000000000-0');
+    const ghana_card_number = idNumber('ghana_card', number);
     if (!data.ghana_card_front) throw new Error('Take a photo of the front of your card');
     if (!data.ghana_card_back) throw new Error('Take a photo of the back of your card');
-    await call('save_rider_setup', { p: { ghana_card_number: `GHA-${digits.slice(0, 9)}-${digits[9]}` } });
+    await call('save_rider_setup', { p: { ghana_card_number } });
   };
   return (
     <Page step="card" data={data} save={save} title="Add your Ghana Card" sub="Your laundry checks it. Students can’t see it.">

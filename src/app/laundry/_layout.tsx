@@ -6,6 +6,7 @@ export default function Layout() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.page } }}>
       <Stack.Screen name="index" options={{ animation: 'none' }} />
+      <Stack.Screen name="sales" options={{ animation: 'none' }} />
       <Stack.Screen name="riders/index" options={{ animation: 'none' }} />
     </Stack>
   );

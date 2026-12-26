@@ -1,4 +1,4 @@
-import type { ClothingItem, Item, OpenLaundry, Package, Point } from './types';
+import type { ClothingItem, IdType, Item, OpenLaundry, Package, Point } from './types';
 
 export type Counts = Record<number, number>;
 
@@ -43,6 +43,19 @@ export function ghanaPhone(input: string) {
 export const showPhone = (p?: string | null) =>
   p ? p.replace(/^\+?233(\d{2})(\d{3})(\d{4})$/, '0$1 $2 $3') : '';
 
+/** gha 000000000 0 and 0000000000 both become GHA-000000000-0. Null if it is not a Ghana Card number. */
+export function ghanaCard(input: string) {
+  const digits = input.replace(/\D/g, '');
+  return /^\s*(GHA)?[\s\d-]+$/i.test(input) && digits.length === 10 ? `GHA-${digits.slice(0, 9)}-${digits[9]}` : null;
+}
+export const idName = (type?: IdType) => (type === 'ghana_card' ? 'Ghana Card' : 'student ID');
+/** The number as we store it. Throws what to fix if it can't be right. */
+export function idNumber(type: IdType, input: string) {
+  const number = type === 'ghana_card' ? ghanaCard(input) : input.trim();
+  if (!number) throw new Error(type === 'ghana_card' ? 'Enter your Ghana Card number, like GHA-000000000-0' : 'Enter your student ID number');
+  return number;
+}
+
 /** Accepts 3.2 and 3,2. Null if it is not a sensible weight. */
 export function parseKg(text: string) {
   const t = text.trim().replace(',', '.');
@@ -85,5 +98,3 @@ export function distanceKm(a: Point, b: Point) {
   const y = (b.lat - a.lat) * rad;
   return Math.sqrt(x * x + y * y) * 6371;
 }
-/** A rough guess: roads are longer than a straight line, and campus riding averages about 15 km/h. */
-export const rideMinutes = (a: Point, b: Point) => Math.max(1, Math.round(((distanceKm(a, b) * 1.4) / 15) * 60));

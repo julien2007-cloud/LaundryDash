@@ -32,7 +32,8 @@ Every sample account uses the password `laundry123`, so never load them on the l
 
 ### The admin website
 
-It shows every laundry, order, rider, student and payment, and it is where you approve laundries and student IDs, decide
+It shows every laundry, order, rider, student and payment, and it is where you approve laundries and students (by
+student ID, or Ghana Card for those without one), decide
 a disputed weight, add halls and change the rules. Everything you change is kept under History.
 
 There are no accounts or passwords. Each founder has a private link, opened once in each browser. After that,
@@ -112,15 +113,22 @@ from `laundry_earnings` and the payout details in `laundry_private`.
 - Android store builds need a Google Maps key, set through the `react-native-maps` plugin in `app.json`. Expo Go does not.
 - Push alerts need an Expo project (`npx eas-cli init`), Firebase for Android and an Apple Developer account for iPhone. In Expo Go, screens update live but there are no alerts when the app is closed.
 - Ask the Postal and Courier Services Regulatory Commission whether your laundries' riders need a courier licence.
-- Riders share their location only while the app is open.
+- Riders share their location only while the app is open and the phone is unlocked. The app keeps the screen on during a trip. Sharing with the phone locked needs your own Android build.
 - The privacy policy, store listings and final item weights still have to be written.
+
+## Maps and routes
+
+Routes and riding times are worked out on the phone, from a copy of the roads around Legon in `src/lib/roads-data.json`.
+This is free and needs no account. The times are estimates and don't know about traffic. Outside that area the app draws a
+dashed straight line. When roads change, run `npm run roads`; for another campus, change `AREA` in `scripts/roads.mjs` first.
+The roads are © OpenStreetMap contributors (Open Database License), so keep that name on the maps.
 
 ## For developers
 
 ```
 src/app/         screens (student, rider, laundry)
 src/components/  shared design pieces and the map
-src/lib/         Supabase connection, live updates, location, photos
+src/lib/         Supabase connection, live updates, location, routes, photos
 supabase/        tables, access rules, actions, sample data, tests
 ```
 
