@@ -23,7 +23,7 @@ export default function Invite() {
   const name = firstName(i.name);
   // Opens a text message to the rider. The laundry checks it and presses send.
   const send = () => run('send', () => {
-    const body = encodeURIComponent(`Sign up as a rider in the Laundry Dash app with this phone number. Your invite code is ${i.code}.`);
+    const body = encodeURIComponent(`Sign up as a rider in the Laundry Express app with this phone number. Your invite code is ${i.code}.`);
     return Linking.openURL(`sms:+${i.phone}${Platform.OS === 'ios' ? '&' : '?'}body=${body}`);
   });
   const renew = () => run('new', async () => { await call('add_rider', { p_name: i.name, p_phone: i.phone }); await reload(); });

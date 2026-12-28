@@ -15,6 +15,11 @@ export const CLOTHES = [
 export const LOGO_MARK = "<g transform=\"translate(6 0) skewX(-7)\"><path d=\"M42 18H50Q58 29 66 18H74L93 34L84 47L76 42V84H40V42L32 47L23 34Z\" fill=\"#141416\" stroke=\"#141416\" stroke-width=\"6\" stroke-linejoin=\"round\"/><path d=\"M14 58H29M20 70H29M8 82H29\" stroke=\"#FF5A1F\" stroke-width=\"7\" stroke-linecap=\"round\" fill=\"none\"/></g>";
 
 export const ICONS = {
+  "star": "<path d=\"M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z\"/>",
+  "help": "<circle cx=\"12\" cy=\"12\" r=\"8.500\"/><path d=\"M9.500 9.700a2.500 2.500 0 1 1 3.600 2.200c-.7.400-1.100.9-1.100 1.700M12 16.600h.010\"/>",
+  "flag": "<path d=\"M6 21V4h11l-2 4 2 4H6\"/>",
+  "mail": "<rect x=\"3\" y=\"5.500\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M3.500 7.500L12 13l8.500-5.500\"/>",
+  "lock": "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"/>",
   "cash": "<rect x=\"2.500\" y=\"6\" width=\"19\" height=\"12\" rx=\"2.500\"/><circle cx=\"12\" cy=\"12\" r=\"2.600\"/><path d=\"M6 12h.010M18 12h.010\"/>",
   "eye": "<path d=\"M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
   "eyeOff": "<path d=\"M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M4 20L20 4\"/>",
@@ -23,6 +28,7 @@ export const ICONS = {
   "id": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><circle cx=\"8.500\" cy=\"11\" r=\"2\"/><path d=\"M5.500 16a3 3 0 0 1 6 0M14 10h4M14 14h4\"/>",
   "tag": "<path d=\"M4 4h8l8 8-8 8-8-8z\"/><circle cx=\"8.500\" cy=\"8.500\" r=\"1\"/>",
   "close": "<path d=\"M6 6l12 12M18 6L6 18\"/>",
+  "focus": "<circle cx=\"12\" cy=\"12\" r=\"6\"/><circle cx=\"12\" cy=\"12\" r=\"1.500\"/><path d=\"M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500\"/>",
   "pin": "<path d=\"M12 21c4-5 6.500-8 6.500-11a6.500 6.500 0 0 0-13 0c0 3 2.500 6 6.500 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.300\"/>",
   "user": "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4.5 20.500a7.500 7.500 0 0 1 15 0\"/>",
   "check": "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>",

@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native';
 import { LaundryTabs } from '@/components/laundry-tabs';
 import { Card, Chevron, H2, Line, ListRow, Loading, P, Row, Screen, Square, T, TotalRow } from '@/components/ui';
 import { useProfile } from '@/lib/auth';
-import { cediExact, kg, plural, time } from '@/lib/format';
+import { cediExact, day, kg, plural, time } from '@/lib/format';
 import { call } from '@/lib/supabase';
 import { useColor } from '@/lib/theme';
 import type { LaundrySales } from '@/lib/types';
@@ -22,7 +22,7 @@ export default function Sales() {
   useEffect(() => { reload(); }, [picked, reload]);
   if (!data) return <Loading error={error} onRetry={reload} />;
 
-  const { today, days, month } = data;
+  const { today, days, month, balance, payouts } = data;
   const sold = days.find((d) => d.day === picked) ?? days[days.length - 1];
   const isToday = sold.day === today;
   const name = (day: string) => DAYS[new Date(`${day}T00:00:00Z`).getUTCDay()];
@@ -34,7 +34,7 @@ export default function Sales() {
     </View>
   );
   return (
-    <Screen title="Sales" sub="An order counts as soon as the student pays." footer={<LaundryTabs at="sales" />}>
+    <Screen title="Sales" sub="An order counts as soon as the customer pays." footer={<LaundryTabs at="sales" />}>
       <View accessible style={{ backgroundColor: color.raise, borderRadius: 28, padding: 22, gap: 4 }}>
         <T weight={600} tone={color.onRaiseMuted}>{isToday ? 'You made today' : `You made on ${name(sold.day)}`}</T>
         <T size={46} weight={700} tone={color.onRaise} numberOfLines={1} adjustsFontSizeToFit>{cediExact(sold.laundry_gets)}</T>
@@ -59,11 +59,21 @@ export default function Sales() {
         </View>
       </Card>
       <View style={{ flexDirection: 'row', gap: 8 }}>{stat('Last 7 days', week)}{stat('This month', month.laundry_gets)}</View>
+      {balance.earned > 0 && (
+        <Card>
+          <View><H2>Money we owe you</H2><P>Customers pay Laundry Express, and we send you your share.</P></View>
+          <Row label="Your share so far" value={cediExact(balance.earned)} />
+          <Row label="Sent to you" value={cediExact(balance.sent)} />
+          <Line />
+          <TotalRow label="Still to come" value={cediExact(balance.owed)} size={22} />
+          {payouts.map((p) => <Row key={p.id} label={`${day(p.created_at)}${p.note ? `, ${p.note}` : ''}`} value={cediExact(p.amount)} />)}
+        </Card>
+      )}
       {sold.orders > 0 && (
         <>
           <Card>
-            <Row label="Students paid" value={cediExact(sold.students_paid)} />
-            <Row label="Laundry Dash commission" value={`−${cediExact(sold.commission)}`} />
+            <Row label="Customers paid" value={cediExact(sold.students_paid)} />
+            <Row label="Laundry Express commission" value={`−${cediExact(sold.commission)}`} />
             <Line />
             <TotalRow label="You made" value={cediExact(sold.laundry_gets)} size={22} />
           </Card>

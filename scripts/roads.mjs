@@ -1,5 +1,5 @@
-// npm run roads   downloads the roads around the University of Ghana again and writes src/lib/roads-data.json.
-// Run it when roads change, or change AREA when Laundry Dash starts on another campus. It needs no account.
+// npm run roads   downloads the roads around the University of Ghana, UPSA and GIMPA again and writes src/lib/roads-data.json.
+// Run it when roads change, or change AREA when Laundry Express starts on another campus. It needs no account.
 // Roads © OpenStreetMap contributors, under the Open Database License. The app says so on its maps.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

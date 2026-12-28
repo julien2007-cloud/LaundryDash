@@ -5,11 +5,11 @@ import { router, useNavigation } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
-  type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
+  type ScrollViewInstance, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
-import { initials, itemCount, plural, showPhone, time } from '@/lib/format';
+import { firstName, initials, itemCount, plural, showPhone, time } from '@/lib/format';
 import { useNow } from '@/lib/use-live';
 import type { Channel, IdType, Item } from '@/lib/types';
 import { CLOTHES, ICONS, LOGO_MARK } from './drawings';
@@ -40,9 +40,9 @@ export const P = ({ children }: { children: ReactNode }) => {
 
 // ── Drawings ──
 export type IconName = keyof typeof ICONS;
-export function Icon({ name, size = 24, tone, width = 2 }: { name: IconName; size?: number; tone?: string; width?: number }) {
+export function Icon({ name, size = 24, tone, width = 2, fill = 'none' }: { name: IconName; size?: number; tone?: string; width?: number; fill?: string }) {
   const color = useColor();
-  const xml = `<svg viewBox="0 0 24 24" fill="none" stroke="${tone ?? color.ink}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+  const xml = `<svg viewBox="0 0 24 24" fill="${fill}" stroke="${tone ?? color.ink}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
   return <SvgXml xml={xml} width={size} height={size} />;
 }
 export function Cloth({ category, size = 36 }: { category: number; size?: number }) {
@@ -55,14 +55,14 @@ export function Mark({ size = 32 }: { size?: number }) {
   return <SvgXml xml={`<svg viewBox="0 0 100 100">${LOGO_MARK.replaceAll('#141416', color.ink)}</svg>`} width={size} height={size} />;
 }
 export const Logo = () => (
-  <View accessible accessibilityLabel="Laundry Dash" style={s.logo}><Mark /><T size={21} weight={700} style={{ letterSpacing: -0.7 }}>Laundry Dash</T></View>
+  <View accessible accessibilityLabel="Laundry Express" style={s.logo}><Mark /><T size={21} weight={700} numberOfLines={1} adjustsFontSizeToFit style={{ letterSpacing: -0.7, flexShrink: 1 }}>Laundry Express</T></View>
 );
 /** The first thing people see, while their account loads. */
 export function Opening() {
   const color = useColor();
   return (
-    <View accessible accessibilityLabel="Laundry Dash is opening" style={[s.fill, { backgroundColor: color.page, alignItems: 'center', justifyContent: 'center', gap: 4 }]}>
-      <Mark size={168} /><T size={42} weight={700} style={{ letterSpacing: -1.6 }}>Laundry Dash</T>
+    <View accessible accessibilityLabel="Laundry Express is opening" style={[s.fill, { backgroundColor: color.page, alignItems: 'center', justifyContent: 'center', gap: 4 }]}>
+      <Mark size={168} /><T size={36} weight={700} center style={{ letterSpacing: -1.4 }}>Laundry Express</T>
     </View>
   );
 }
@@ -131,7 +131,7 @@ type ScreenProps = { title?: string; sub?: string; top?: ReactNode; back?: boole
 export function Screen({ title, sub, top, back, children, footer }: ScreenProps) {
   const color = useColor();
   const inset = useSafeAreaInsets();
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const offset = useRef(0);
   const [typing, setTyping] = useState(false);
   const navigation = useNavigation();
@@ -269,7 +269,7 @@ export function Field({ label, hint, secureTextEntry, onFocus, onBlur, ...input 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <TextInput accessibilityLabel={label} placeholderTextColor={color.placeholder} selectionColor={color.orange} keyboardAppearance={isDark ? 'dark' : 'light'} {...input}
           secureTextEntry={secureTextEntry && !shown} onFocus={(e) => { setFocused(true); reveal(); onFocus?.(e); }} onBlur={(e) => { setFocused(false); onBlur?.(e); }}
-          style={[s.input, { flex: 1, minWidth: 0, color: color.ink }]} />
+          style={[s.input, { flex: 1, minWidth: 0, color: color.ink }, input.multiline && s.lines]} />
         {secureTextEntry && (
           <Pressable accessibilityRole="button" accessibilityLabel={shown ? 'Hide password' : 'Show password'} onPress={() => setShown(!shown)} hitSlop={14}>
             <Icon name={shown ? 'eyeOff' : 'eye'} tone={color.muted} />
@@ -294,12 +294,12 @@ export function Pills<V>({ label, options, value, onChange }: { label: string; o
     </View>
   );
 }
-/** Student ID or Ghana Card, and the number on it. */
-export function IdFields({ type, onType, number, onNumber }: { type: IdType; onType: (t: IdType) => void; number: string; onNumber: (n: string) => void }) {
+/** Student ID or Ghana Card, and the number on it. `cardOnly` is for people who are not students. */
+export function IdFields({ type, onType, number, onNumber, cardOnly }: { type: IdType; onType: (t: IdType) => void; number: string; onNumber: (n: string) => void; cardOnly?: boolean }) {
   const card = type === 'ghana_card';
   return (
     <>
-      <Pills<IdType> label="ID to use" options={[['student_id', 'Student ID'], ['ghana_card', 'Ghana Card']]} value={type} onChange={(t) => t !== type && onType(t)} />
+      {!cardOnly && <Pills<IdType> label="ID to use" options={[['student_id', 'Student ID'], ['ghana_card', 'Ghana Card']]} value={type} onChange={(t) => t !== type && onType(t)} />}
       <Field label={card ? 'Ghana Card number' : 'Student ID number'} placeholder={card ? 'GHA-000000000-0' : undefined} value={number} onChangeText={onNumber} autoCapitalize="characters" autoCorrect={false} maxLength={card ? 20 : 40} />
     </>
   );
@@ -405,7 +405,7 @@ export const callPhone = (phone: string) => Linking.openURL(`tel:+${phone.replac
 export const Person = ({ name, sub, phone, left, trip, unread = 0 }: { name?: string | null; sub: string; phone?: string | null; left?: ReactNode; trip?: string; unread?: number }) => {
   const color = useColor();
   return (
-  <ListRow left={left ?? <Square bg={color.peach}>{initials(name)}</Square>} title={name || 'Student'} sub={sub}
+  <ListRow left={left ?? <Square bg={color.peach}>{initials(name)}</Square>} title={name || 'Customer'} sub={sub}
     right={phone ? (
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {trip && <RoundButton icon="chat" badge={unread} label={`Message ${name ?? ''}${unread ? `, ${unread} new` : ''}`} onPress={() => openChat(trip)} />}
@@ -436,6 +436,11 @@ export const Steps = ({ at, done }: { at: number; done?: boolean }) => {
   </View>
 );
 };
+/** What the customer wrote for the rider and the laundry. Nothing if they wrote nothing. */
+export function Note({ from, note }: { from?: string | null; note?: string }) {
+  const color = useColor();
+  return note ? <Card bg={color.peach} style={{ borderRadius: 20, padding: 16, gap: 2 }}><T size={15} weight={600}>{from ? `Note from ${firstName(from)}` : 'Your note'}</T><T>{note}</T></Card> : null;
+}
 /** Each item with its count. Shows what changed if the rider corrected the student's list. */
 export function ItemList({ items, showChanges }: { items: Item[]; showChanges?: boolean }) {
   return (
@@ -530,7 +535,7 @@ export function DoneScreen({ title, sub, back, children, footer }: { title: stri
 const s = StyleSheet.create({
   fill: { flex: 1 },
   badge: { position: 'absolute', top: -4, right: -4, minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center' },
-  logo: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
+  logo: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, flexShrink: 1 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   button: { minHeight: 58, borderRadius: 29, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
   toggle: { width: 64, height: 36, borderRadius: 18, padding: 4, justifyContent: 'center' },
@@ -539,6 +544,7 @@ const s = StyleSheet.create({
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52 },
   field: { borderWidth: 1.5, borderRadius: 20, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 8 },
   input: { fontFamily: face[600], fontSize: 18, minHeight: 36, padding: 0, outlineWidth: 0 },
+  lines: { minHeight: 92, paddingTop: 4, lineHeight: 25, fontFamily: face[500], textAlignVertical: 'top' },
   digit: { flex: 1, height: 96, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   strip: { borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

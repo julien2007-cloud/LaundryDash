@@ -32,9 +32,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId) return;
     const [p, s] = await Promise.all([
       supabase.from('profiles')
-        .select('id, role, full_name, phone, room, hostel:hostels(id, name), verification:student_verifications(*)')
+        .select('id, role, is_student, full_name, phone, room, receipt_email, recovery_email, offers_on_phone, on_hold_at, on_hold_note, hostel:hostels(id, name, lat, lng, is_private), verification:student_verifications(*)')
         .eq('id', userId).maybeSingle(),
-      supabase.from('app_settings').select('weight_limit_percent, require_verified_student, test_payments').single(),
+      supabase.from('app_settings').select('weight_limit_percent, require_verified_student, require_student_email, student_email_domains, max_pickup_km, online_payments, test_payments').single(),
     ]);
     if (p.error || s.error) return setError('We could not load your account. Check your internet.');
     // The account was deleted while this phone was still signed in.

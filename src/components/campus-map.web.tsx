@@ -23,8 +23,8 @@ export function CampusMap({ markers, line, dashed }: MapProps) {
         const p = at(m);
         return (
           <View key={m.id} style={{ position: 'absolute', left: `${p.x}%`, top: `${p.y}%`, width: 120, marginLeft: -60, marginTop: -21, alignItems: 'center' }}>
-            <View style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 3, borderColor: color.white, backgroundColor: m.kind === 'rider' ? color.orange : color.ink, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={m.kind === 'rider' ? 'bike' : m.kind} size={20} tone={m.kind === 'rider' ? color.onOrange : color.white} />
+            <View style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 3, borderColor: color.white, backgroundColor: m.kind === 'rider' ? color.orange : m.kind === 'person' ? color.peach : color.ink, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name={m.kind === 'rider' ? 'bike' : m.kind === 'person' ? 'user' : m.kind} size={20} tone={m.kind === 'rider' ? color.onOrange : m.kind === 'person' ? color.ink : color.white} />
             </View>
             {(m.kind !== 'rider' || m.named) && <T size={14} weight={700}>{m.label}</T>}
           </View>

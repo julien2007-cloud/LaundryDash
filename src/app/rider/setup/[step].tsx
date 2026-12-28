@@ -93,7 +93,7 @@ function Photo({ data, reload }: Props) {
   const { busy, take } = useTake(reload);
   const save = async () => { if (!data.photo) throw new Error('Take a photo of yourself'); };
   return (
-    <Page step="photo" data={data} save={save} title="Add your photo" sub="Students see it, so they know who to give their clothes to.">
+    <Page step="photo" data={data} save={save} title="Add your photo" sub="Customers see it, so they know who to give their clothes to.">
       <Slot kind="photo" path={data.photo} name="yourself" busy={busy} take={take} />
       <P>Show your whole face, in good light, without a helmet or sunglasses.</P>
     </Page>
@@ -110,7 +110,7 @@ function GhanaCard({ data, reload }: Props) {
     await call('save_rider_setup', { p: { ghana_card_number } });
   };
   return (
-    <Page step="card" data={data} save={save} title="Add your Ghana Card" sub="Your laundry checks it. Students can’t see it.">
+    <Page step="card" data={data} save={save} title="Add your Ghana Card" sub="Your laundry checks it. Customers can’t see it.">
       <View style={{ gap: 10 }}>
         <Field label="Ghana Card number" placeholder="GHA-000000000-0" value={number} onChangeText={setNumber} autoCapitalize="characters" autoCorrect={false} maxLength={20} />
         <Slot kind="ghana_card_front" path={data.ghana_card_front} name="the front" busy={busy} take={take} />

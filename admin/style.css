@@ -72,6 +72,10 @@ th { text-align: left; font-size: 14px; font-weight: 500; color: var(--muted); w
 th.num { text-align: right; }
 th, td { padding: 12px 14px 12px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
 td a { font-weight: 600; text-decoration: none; display: inline-block; padding: 6px 0; }
+/* A password code, large enough to read out on the phone. */
+.code { font-size: 34px; font-weight: 700; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
+.said { white-space: pre-wrap; overflow-wrap: anywhere; }
+td.num + td:not(.num), th.num + th:not(.num) { padding-left: 14px; }
 .empty { color: var(--muted); padding: 12px 0; }
 
 /* Forms */

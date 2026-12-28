@@ -1,17 +1,17 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, FlatList, Keyboard, KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
+import { AppState, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Face } from '@/components/private-photo';
 import { useAction } from '@/components/toast';
-import { Back, callPhone, fieldText, ListRow, Loading, RoundButton, T } from '@/components/ui';
+import { Back, Button, callPhone, fieldText, ListRow, Loading, RoundButton, T } from '@/components/ui';
 import { firstName, showPhone, time } from '@/lib/format';
 import { call } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 import type { Chat, ChatMessage } from '@/lib/types';
 import { useLive } from '@/lib/use-live';
 
-/** The student and the rider on their order. Both sides use this screen. */
+/** The customer and the rider on their order. Both sides use this screen. */
 export default function ChatScreen() {
   const { trip } = useLocalSearchParams<{ trip: string }>();
   const { color, isDark } = useTheme();
@@ -21,6 +21,7 @@ export default function ChatScreen() {
   /** A message on its way, shown at once. `after` is the last message before it. */
   const [sending, setSending] = useState<{ body: string; after: number } | null>(null);
   const [typing, setTyping] = useState(false);
+  const [menu, setMenu] = useState(false);
   const { data: chat, error, reload } = useLive(`chat-${trip}`,
     () => call<Chat>('get_chat', { p_trip: trip, p_seen: AppState.currentState === 'active' }), [{ table: 'messages', filter: `trip_id=eq.${trip}` }]);
   useEffect(() => {
@@ -30,7 +31,7 @@ export default function ChatScreen() {
 
   if (!chat) return <Loading error={error} onRetry={reload} />;
   const { messages } = chat;
-  const them = chat.name ?? (chat.with_rider ? 'Your rider' : 'Student');
+  const them = chat.name ?? (chat.with_rider ? 'Your rider' : 'Customer');
   const phone = chat.phone;
   const lastMine = messages.findLast((m) => m.mine)?.id;
   const arrived = sending && messages.some((m) => m.mine && m.id > sending.after);
@@ -52,6 +53,10 @@ export default function ChatScreen() {
     }
   });
 
+  const stop = (p_on: boolean) => run('stop', async () => { await call('block_chat', { p_trip: trip, p_on }); setMenu(false); await reload(); });
+  const choice = (title: string, onPress: () => void) => <Pressable key={title} accessibilityRole="button" onPress={onPress} style={{ minHeight: 48, justifyContent: 'center' }}><T weight={600} style={{ textDecorationLine: 'underline' }}>{title}</T></Pressable>;
+  const over = <T center tone={color.muted}>{chat.open ? `${firstName(them)} stopped the messages. You can still call.` : 'This trip is over, so the chat is closed.'}</T>;
+
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: color.page }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: inset.top + 12, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderColor: color.line }}>
@@ -60,6 +65,15 @@ export default function ChatScreen() {
           <ListRow left={<Face size={44} name={them} path={chat.photo} />} title={them} sub={chat.with_rider ? `Your rider, order ${chat.order_number}` : `Order ${chat.order_number}`} />
         </View>
         {phone && <RoundButton icon="phone" dark label={`Call ${them} on ${showPhone(phone)}`} onPress={() => callPhone(phone)} />}
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 24, paddingHorizontal: 16 }}>
+        {!menu ? choice('Problem with these messages?', () => setMenu(true)) : (
+          <>
+            {choice('Report', () => router.push({ pathname: '/report', params: { trip } }))}
+            {chat.open && choice(chat.stopped_by_me ? 'Allow messages' : 'Stop messages', () => stop(!chat.stopped_by_me))}
+            {choice('Close', () => setMenu(false))}
+          </>
+        )}
       </View>
       {shown.length ? (
         <FlatList inverted data={shown} keyExtractor={(m) => String(m.id)} keyboardShouldPersistTaps="handled" style={{ flex: 1 }}
@@ -79,7 +93,9 @@ export default function ChatScreen() {
         </View>
       )}
       <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: typing ? 10 : Math.max(inset.bottom, 16) }}>
-        {chat.open ? (
+        {chat.open && chat.stopped_by_me ? (
+          <Button kind="soft" title="You stopped the messages. Allow them" busy={busy === 'stop'} onPress={() => stop(false)} />
+        ) : chat.open && !chat.stopped ? (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
             <TextInput accessibilityLabel="Message" placeholder="Write a message" placeholderTextColor={color.placeholder} selectionColor={color.orange} keyboardAppearance={isDark ? 'dark' : 'light'}
               value={text} onChangeText={setText} multiline maxLength={500}
@@ -90,7 +106,7 @@ export default function ChatScreen() {
               style={[fieldText, { flex: 1, minWidth: 0, minHeight: 48, maxHeight: 130, borderRadius: 24, backgroundColor: color.soft, color: color.ink, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12 }]} />
             <RoundButton icon="send" dark label="Send" disabled={!body || busy !== null} onPress={send} />
           </View>
-        ) : <T center tone={color.muted}>This trip is over, so the chat is closed.</T>}
+        ) : over}
       </View>
     </KeyboardAvoidingView>
   );

@@ -6,7 +6,7 @@ import { readable, supabase } from './supabase';
 
 export type Photo = { uri: string; mimeType: string };
 export type Upload = Photo & { name: string };
-type Bucket = 'student-ids' | 'scale-photos' | 'laundry-photos' | 'laundry-documents' | 'rider-photos' | 'rider-documents';
+type Bucket = 'student-ids' | 'scale-photos' | 'laundry-photos' | 'laundry-documents' | 'rider-photos' | 'rider-documents' | 'problem-photos';
 export type PrivateBucket = Exclude<Bucket, 'laundry-photos'>;
 
 const TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'application/pdf': 'pdf' };
@@ -16,7 +16,7 @@ const asPhoto = (a: ImagePicker.ImagePickerAsset): Photo => ({ uri: a.uri, mimeT
 /** Opens the camera. Returns null if the person closes it. */
 export async function takePhoto(selfie = false): Promise<Photo | null> {
   const { granted } = await ImagePicker.requestCameraPermissionsAsync();
-  if (!granted) throw new Error('Allow the camera for Laundry Dash in your phone settings');
+  if (!granted) throw new Error('Allow the camera for Laundry Express in your phone settings');
   const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.4, cameraType: selfie ? ImagePicker.CameraType.front : ImagePicker.CameraType.back });
   if (result.canceled) return null;
   return asPhoto(result.assets[0]);

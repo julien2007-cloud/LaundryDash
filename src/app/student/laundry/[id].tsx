@@ -3,10 +3,13 @@ import { useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LaundryPhoto } from '@/components/laundry-photo';
+import { OffPill, PerKg } from '@/components/offers';
+import { Rating } from '@/components/stars';
 import { Back, Button, H1, Loading, P, Screen, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { useDraft } from '@/lib/draft';
-import { cedi, cediExact, clock, hours, kg, plural, priceRange, services } from '@/lib/format';
+import { cediExact, clock, hours, kg, plural, priceRange, services, untilWords } from '@/lib/format';
+import { useNow } from '@/lib/use-live';
 import { useOpenLaundries } from '@/lib/use-open-laundries';
 import { useColor } from '@/lib/theme';
 
@@ -20,6 +23,7 @@ export default function Laundry() {
   const { width } = useWindowDimensions();
   const [shown, setShown] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
+  const now = useNow();
   const { data, error, reload } = useOpenLaundries();
   if (!draft.total) return <Redirect href="/student" />;
   if (!data) return <Loading error={error} onRetry={reload} />;
@@ -49,6 +53,8 @@ export default function Laundry() {
         )}
         <View style={{ paddingHorizontal: 20, gap: 4 }}>
           <H1 size={30}>{l.name}</H1>
+          <Rating rating={l.rating} long />
+          {l.discount && <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}><OffPill percent={l.discount.percent} /><T size={15}>{`Until ${untilWords(l.discount.ends_at, now)}`}</T></View>}
           <P>{[l.address, l.opens_at && l.closes_at && `Open ${clock(l.opens_at)} to ${clock(l.closes_at)}`, free ? plural(l.riders_online, 'rider') : 'No rider available now'].filter(Boolean).join('. ')}</P>
         </View>
         <View accessibilityRole="radiogroup" style={{ gap: 8, paddingHorizontal: 16 }}>
@@ -58,8 +64,8 @@ export default function Laundry() {
               <Pressable key={x.id ?? 'base'} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setPicked(x.id)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 24, padding: 16, borderWidth: 2, borderColor: on ? color.ink : color.soft, backgroundColor: on ? color.page : color.soft }}>
                 <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: on ? 7 : 2, borderColor: on ? color.orange : color.border, backgroundColor: color.page }} />
-                <View style={{ flex: 1 }}><T weight={600}>{x.name}</T><T size={19} weight={700}>{priceRange(draft.kg, x.price_per_kg, l.transport_fee, settings?.weight_limit_percent ?? 15)}</T></View>
-                <View style={{ alignItems: 'flex-end' }}><T size={15} tone={color.muted}>{cedi(x.price_per_kg)} per kg</T><T size={15} tone={color.muted}>{hours(x.wash_minutes)}</T></View>
+                <View style={{ flex: 1 }}><T weight={600}>{x.name}</T><T size={19} weight={700}>{priceRange(draft.kg, x.price_per_kg, l.transport_fee, settings?.weight_limit_percent ?? 15)}</T><PerKg price={x.price_per_kg} full={x.full_price_per_kg} /></View>
+                <T size={15} tone={color.muted}>{hours(x.wash_minutes)}</T>
               </Pressable>
             );
           })}

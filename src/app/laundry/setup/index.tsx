@@ -42,7 +42,7 @@ function Parts({ data, reload }: { data: LaundrySetup; reload: () => Promise<voi
   return (
     <Screen back={active || router.canGoBack()} top={active ? undefined : <>{!router.canGoBack() && <Logo />}<RoundButton icon="user" label="Account" onPress={() => router.push('/account')} /></>}
       title={active ? 'Your laundry page' : 'Set up your laundry'}
-      sub={active ? 'Change your prices, packages, hours and photos at any time.' : 'We check your documents, then students can order from you.'}
+      sub={active ? 'Change your prices, packages, hours and photos at any time.' : 'We check your documents, then customers can order from you.'}
       footer={active ? undefined : next
         ? <Button title={missing.length === STEPS.length ? 'Start' : 'Continue'} onPress={() => open(next)} />
         : <Button title="Send for approval" busy={busy === 'send'} onPress={send} />}>
@@ -64,7 +64,7 @@ const Checking = ({ data }: { data: LaundrySetup }) => {
   const color = useColor();
   return (
   <Screen back={router.canGoBack()} top={<>{!router.canGoBack() && <Logo />}<RoundButton icon="user" label="Account" onPress={() => router.push('/account')} /></>}
-    title="We are checking your documents" sub={`Students can’t see ${data.laundry.name} yet.`} footer={<Button title="Take orders after approval" disabled />}>
+    title="We are checking your documents" sub={`Customers can’t see ${data.laundry.name} yet.`} footer={<Button title="Take orders after approval" disabled />}>
     <Card style={{ paddingVertical: 14, paddingHorizontal: 16 }}>
       <ListRow left={<Square bg={color.tile}><Icon name="doc" /></Square>} title="Business documents" sub="Registration and permits" right={<Pill bg={color.peach}>Checking</Pill>} />
       <Line />
@@ -84,7 +84,7 @@ function Live({ data }: { data: LaundrySetup }) {
   const l = data.laundry;
   const start = () => run('open', async () => { await call('open_laundry', { p_open: true }); router.replace('/laundry'); });
   return (
-    <DoneScreen title={`${l.name} is approved`} sub="Open now, and students can choose you."
+    <DoneScreen title={`${l.name} is approved`} sub="Open now, and customers can choose you."
       footer={<><Button title="Open for orders" busy={busy === 'open'} onPress={start} /><Button kind="soft" title="Not yet" onPress={() => router.replace('/laundry')} /></>}>
       <LaundryPhoto path={data.photos[0]} name={l.name} style={{ height: 190, borderRadius: 28 }} />
       <Card>

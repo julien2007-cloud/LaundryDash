@@ -29,7 +29,7 @@ export default function MyRiders() {
           <Icon name="plus" size={18} tone={color.onOrange} /><T weight={600} tone={color.onOrange}>Add rider</T>
         </Pressable>
       </Between>
-      {!riders.length && !invites.length && <T size={17}>Students can’t order from you until you have a rider online. Add your first one.</T>}
+      {!riders.length && !invites.length && <T size={17}>Customers can’t order from you until you have a rider online. Add your first one.</T>}
       {riders.some((r) => r.current.length) && <ListRow left={<Square size={52} bg={color.peach}><Icon name="pin" /></Square>} title="Riders on the map" sub="See who is out and when they’re back" label="See your riders on the map" right={<Chevron />} onPress={() => router.push('/laundry/riders/map')} />}
       {online.length > 0 && <View style={{ gap: 6 }}><H2>Online</H2>{online.map(row)}</View>}
       {away.length > 0 && <View style={{ gap: 6 }}><H2>Not taking orders</H2>{away.map(row)}</View>}

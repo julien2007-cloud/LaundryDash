@@ -18,9 +18,11 @@ export default function LaundrySettings() {
           onPress={() => { router.push('/laundry/setup'); router.push({ pathname: '/laundry/setup/[step]', params: { step: 'prices' } }); }} />
         <Line />
         <ListRow left={<Square bg={color.tile}><Icon name="shop" /></Square>} title="Your laundry page" sub="Photos, hours, documents and payout" right={<Chevron />} onPress={() => router.push('/laundry/setup')} />
+        <Line />
+        <ListRow left={<Square bg={color.tile}><Icon name="star" /></Square>} title="Your ratings" sub="What customers say" right={<Chevron />} onPress={() => router.push('/laundry/reviews')} />
       </Card>
       <DarkModeRow />
-      <ListRow title="Account and sign out" right={<Chevron />} onPress={() => router.push('/account')} />
+      <ListRow title="Account, help and sign out" right={<Chevron />} onPress={() => router.push('/account')} />
     </Screen>
   );
 }

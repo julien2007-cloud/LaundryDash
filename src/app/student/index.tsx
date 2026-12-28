@@ -1,6 +1,8 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { HoldNotice, HomeButtons } from '@/components/help-rows';
+import { Offers } from '@/components/offers';
 import { Between, Chevron, Cloth, H1, Icon, Loading, Logo, Notice, P, RoundButton, Screen, T } from '@/components/ui';
 import { useAuth, useProfile } from '@/lib/auth';
 import { useDraft } from '@/lib/draft';
@@ -20,7 +22,7 @@ const NOW: Partial<Record<OrderStatus, string>> = {
 export default function AddClothes() {
   const color = useColor();
   const profile = useProfile();
-  const { refresh } = useAuth();
+  const { refresh, settings } = useAuth();
   const draft = useDraft();
   const [open, setOpen] = useState<number | null>(null);
   const waiting = profile.verification?.status === 'pending';
@@ -34,7 +36,11 @@ export default function AddClothes() {
 
   const chats = useUnreadChats();
   const status = profile.verification?.status;
-  if (status === 'incomplete' || status === 'rejected') return <Redirect href="/student/id-photos" />;
+  if (!profile.hostel) return <Redirect href="/student/place" />;
+  if (status === 'incomplete' || status === 'rejected') {
+    const mail = profile.is_student && settings?.require_student_email && !profile.verification?.email_verified_at;
+    return <Redirect href={mail ? '/student/email' : '/student/id-photos'} />;
+  }
   if (!draft.categories.length) return <Loading />;
 
   const type = draft.categories.find((c) => c.id === open);
@@ -64,8 +70,9 @@ export default function AddClothes() {
     );
   }
   return (
-    <Screen top={<><Logo /><RoundButton icon="user" label="Account" onPress={() => router.push('/account')} /></>}
+    <Screen top={<><Logo /><HomeButtons /></>}
       footer={bar('See laundries', () => router.push('/student/laundries'), draft.total > 0)}>
+      <HoldNotice />
       {waiting && <Notice><T weight={600}>We’re checking your {idName(profile.verification?.id_type)}</T><T>You can look around now and order once it’s approved.</T></Notice>}
       {active.data?.map((o) => (
         <Pressable key={o.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/student/order/[id]', params: { id: o.id } })}
@@ -74,6 +81,7 @@ export default function AddClothes() {
           <Icon name="chev" size={20} tone={color.white} />
         </Pressable>
       ))}
+      <Offers />
       <H1 size={28}>What are you washing?</H1>
       <View style={{ marginTop: -10 }}>
         {draft.categories.map((c, i) => {

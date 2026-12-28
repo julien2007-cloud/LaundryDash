@@ -1,4 +1,4 @@
-import type { ClothingItem, IdType, Item, OpenLaundry, Package, Point } from './types';
+import type { ClothingItem, IdType, Item, OpenLaundry, Point, Service } from './types';
 
 export type Counts = Record<number, number>;
 
@@ -10,7 +10,7 @@ export const cediExact = (pesewas: number) => `GH₵${(pesewas / 100).toFixed(2)
 export const kg = (n: number) => `${Number(n).toFixed(2).replace(/0$/, '')} kg`;
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const itemCount = (items: Item[]) => items.reduce((n, i) => n + i.quantity, 0);
-export const firstName = (name?: string | null) => name?.trim().split(/\s+/)[0] || 'the student';
+export const firstName = (name?: string | null) => name?.trim().split(/\s+/)[0] || 'the customer';
 export const initials = (name?: string | null) =>
   (name ?? '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?';
 export const time = (iso: string) => {
@@ -32,6 +32,15 @@ export const hours = (minutes: number) => {
   if (minutes < 60) return plural(minutes, 'minute');
   return plural(Math.round((minutes / 60) * 2) / 2, 'hour');
 };
+/** A price with a discount taken off. The server works out its own copy. */
+export const less = (price: number, percent: number) => Math.round((price * (100 - percent)) / 100);
+/** When a discount ends: 6:00 pm today, 9:30 am tomorrow, midnight tonight, the end of Wednesday. */
+export function untilWords(iso: string, now: number) {
+  const d = new Date(iso);
+  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86400000);
+  if (d.getHours() || d.getMinutes()) return `${time(iso)} ${days ? 'tomorrow' : 'today'}`;
+  return days <= 1 ? 'midnight tonight' : `the end of ${new Date(d.getTime() - 43200000).toLocaleDateString('en-GB', { weekday: 'long' })}`;
+}
 /** 17:30 and 17:30:00 both become 5:30 pm. */
 export const clock = (t: string) => time(`2000-01-01T${t.slice(0, 5)}`);
 
@@ -71,8 +80,8 @@ export function parseCedi(text: string) {
 }
 
 /** Everything a laundry offers, wash and fold first. */
-export const services = (l: OpenLaundry): Package[] =>
-  [{ id: null, name: 'Wash and fold', price_per_kg: l.price_per_kg, wash_minutes: l.wash_minutes }, ...l.packages];
+export const services = (l: OpenLaundry): Service[] =>
+  [{ id: null, name: 'Wash and fold', price_per_kg: l.price_per_kg, full_price_per_kg: l.full_price_per_kg, wash_minutes: l.wash_minutes }, ...l.packages];
 /** The full price: washing plus pickup and return. The server works out its own copy. */
 export const total = (weight: number, price_per_kg: number, transport_fee: number) => Math.round(weight * price_per_kg) + transport_fee;
 

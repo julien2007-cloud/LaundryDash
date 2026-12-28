@@ -1,4 +1,3 @@
-import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
@@ -7,6 +6,7 @@ import { LaundryPhoto } from '@/components/laundry-photo';
 import { useAction } from '@/components/toast';
 import { Button, Card, ChannelCards, ConfirmButton, Field, H2, Icon, Line, ListRow, Loading, Notice, P, RoundButton, Row, Screen, Select, Square, T, Tick, type IconName } from '@/components/ui';
 import { cedi, cediExact, clock, ghanaPhone, hours, parseCedi, plural, showPhone, total } from '@/lib/format';
+import { currentPlace } from '@/lib/here';
 import { chooseFile, choosePhotos, takePhoto, uploadPhoto, type Photo, type Upload } from '@/lib/photo';
 import { call, supabase } from '@/lib/supabase';
 import type { Channel, LaundrySetup, Package, SetupStep } from '@/lib/types';
@@ -70,12 +70,7 @@ function Details({ data }: Props) {
   const [closes, setCloses] = useState(l.closes_at?.slice(0, 5) ?? '20:00');
   const { busy, run } = useAction();
   const set = (key: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [key]: v }));
-  const locate = () => run('here', async () => {
-    const { granted } = await Location.requestForegroundPermissionsAsync();
-    if (!granted) throw new Error('Allow location for Laundry Dash in your phone settings');
-    const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-    setAt({ lat: coords.latitude, lng: coords.longitude });
-  });
+  const locate = () => run('here', async () => setAt(await currentPlace()));
   const save = async () => {
     const phone = ghanaPhone(f.phone);
     if (!f.name.trim()) throw new Error('Enter the name of your laundry');
@@ -88,7 +83,7 @@ function Details({ data }: Props) {
     await call('save_laundry', { p: { ...f, phone: showPhone(phone), ...at, open_days: days, opens_at: opens, closes_at: closes } });
   };
   return (
-    <Page step="details" data={data} save={save} title="Your laundry" sub="Students see your name, address and hours.">
+    <Page step="details" data={data} save={save} title="Your laundry" sub="Customers see your name, address and hours.">
       <View style={{ gap: 10 }}>
         <Field label="Laundry name" value={f.name} onChangeText={set('name')} maxLength={60} />
         <Field label="Business phone number" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" />
@@ -174,7 +169,7 @@ function Prices({ data, reload }: Props) {
         : <Button kind="soft" title="Add a package" onPress={() => setEditing('new')} />}
       {pays !== null && (
         <Card bg={color.peach}>
-          <Row label="Student pays for 3 kg" value={cediExact(pays)} />
+          <Row label="Customer pays for 3 kg" value={cediExact(pays)} />
           <Row label={`You receive after our ${data.commission_percent}%`} value={cediExact(pays - ours)} />
         </Card>
       )}
@@ -231,7 +226,7 @@ function Photos({ data, reload }: Props) {
   });
   const save = async () => { if (photos.length < 4) throw new Error(`Add ${plural(4 - photos.length, 'more photo')}`); };
   return (
-    <Page step="photos" data={data} save={save} title="Photos of your building" sub="Add 4 or 5. Students see them when they choose a laundry.">
+    <Page step="photos" data={data} save={save} title="Photos of your building" sub="Add 4 or 5. Customers see them when they choose a laundry.">
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {photos.map((path, i) => (
           <View key={path} style={{ width: i ? '48%' : '100%', flexGrow: 1 }}>
@@ -308,7 +303,7 @@ const BUSINESS: [string, string, string][] = [
   ['environmental_permit', 'Environmental permit', 'From the EPA, if you have one'],
 ];
 const Documents = (props: Props) => (
-  <Page step="documents" data={props.data} save={async () => need(props.data, BUSINESS)} title="Business documents" sub="Take a clear photo of each one, or upload a PDF. Only you and Laundry Dash can see them.">
+  <Page step="documents" data={props.data} save={async () => need(props.data, BUSINESS)} title="Business documents" sub="Take a clear photo of each one, or upload a PDF. Only you and Laundry Express can see them.">
     <Files {...props} kinds={BUSINESS} icon="doc" />
   </Page>
 );
@@ -326,7 +321,7 @@ function Identity(props: Props) {
     await call('save_laundry_private', { p: { tax_number, owner_name } });
   };
   return (
-    <Page step="identity" data={data} save={save} title="Tax and owner’s ID" sub="Only you and Laundry Dash can see these.">
+    <Page step="identity" data={data} save={save} title="Tax and owner’s ID" sub="Only you and Laundry Express can see these.">
       <H2>Tax</H2>
       <View style={{ gap: 10, marginTop: -8 }}>
         <Field label="Tax number (TIN or Ghana Card PIN)" placeholder="GHA-000000000-0" value={tax_number} onChangeText={setTax} autoCapitalize="characters" autoCorrect={false} />

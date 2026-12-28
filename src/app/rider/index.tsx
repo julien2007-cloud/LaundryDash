@@ -1,12 +1,13 @@
 import { useKeepAwake } from 'expo-keep-awake';
-import { router, useNavigation } from 'expo-router';
+import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, Vibration, View } from 'react-native';
 import { CampusMap } from '@/components/campus-map';
 import type { Marker } from '@/components/map-types';
+import { HoldNotice, HomeButtons } from '@/components/help-rows';
 import { useAction, useToast } from '@/components/toast';
 import {
-  Between, BigNumber, Button, callPhone, Card, ClothesStrip, CodeInput, DoneScreen, H1, H2, Icon, ItemList, ListRow, Loading, Logo, MapScreen, Notice, openChat, P, Person,
+  Between, BigNumber, Button, callPhone, Card, ClothesStrip, CodeInput, DoneScreen, H1, H2, Icon, ItemList, ListRow, Loading, Logo, MapScreen, Note, Notice, openChat, P, Person,
   Pill, RoundButton, Route, Row, Screen, Sheet, Square, T, Tick, Toggle,
 } from '@/components/ui';
 import { Parts } from './setup';
@@ -16,10 +17,9 @@ import { firstName, itemCount, plural, showPhone, time, toItems, type Counts } f
 import { checkInvite, joinLaundry, type Invite } from '@/lib/join';
 import { alongRoads, rideMinutes } from '@/lib/roads';
 import { arrivals, planRoute, taskAt, type Stop } from '@/lib/route';
-import { call } from '@/lib/supabase';
+import { call, supabase } from '@/lib/supabase';
 import type { Offer, Point, RiderHome, Trip, UnreadChat, Vehicle } from '@/lib/types';
 import { useUnreadChats } from '@/lib/use-chats';
-import { useHalls } from '@/lib/use-halls';
 import { useLive, useNow } from '@/lib/use-live';
 import { askForLocation, useRiderLocation } from '@/lib/use-rider-location';
 import { useColor } from '@/lib/theme';
@@ -43,7 +43,6 @@ export default function Rider() {
   /** The stop the rider chose to go to. */
   const [picked, setPicked] = useState<string | null>(null);
   const { here, denied } = useRiderLocation(riding || Boolean(offer), riding, (at) => (home ? arrivals(home, planRoute(home, at, picked), at) : {}));
-  const halls = useHalls(Boolean(offer));
   const expired = useCallback(() => { setMissed(null); reload(); }, [reload]);
   const navigation = useNavigation();
   useEffect(() => {
@@ -69,7 +68,7 @@ export default function Rider() {
       {finished ? (
         <DoneScreen title="Trip complete" sub={`Order ${finished.trip.order_number} is back with ${firstName(finished.trip.student)}.`} footer={<>
           <Button title={riding ? 'Next stop' : 'Back online'} onPress={() => setFinished(null)} />
-          {!riding && <Button kind="soft" title={`Directions to ${home.laundry.name}`} onPress={() => directions(home.laundry)} />}
+          {!riding && <Button kind="soft" title={`Directions to ${home.laundry.name}`} onPress={() => directions(home.laundry, home.vehicle)} />}
         </>}>
           <Card>
             {finished.trip.picked_up_at && <Row label="Picked up" value={time(finished.trip.picked_up_at)} />}
@@ -89,7 +88,7 @@ export default function Rider() {
       )}
       {(offer || (missedCard && riding && !finished)) && (
         <View accessibilityViewIsModal style={{ position: 'absolute', inset: 0, backgroundColor: '#14141680', justifyContent: 'flex-end' }}>
-          <Sheet>{offer ? <Request offer={offer} home={home} here={here} halls={halls} busy={busy} onAnswer={(yes) => answer(offer, yes)} onExpire={expired} /> : missedCard}</Sheet>
+          <Sheet>{offer ? <Request offer={offer} home={home} here={here} busy={busy} onAnswer={(yes) => answer(offer, yes)} onExpire={expired} /> : missedCard}</Sheet>
         </View>
       )}
     </View>
@@ -134,7 +133,7 @@ function Join({ reload }: { reload: () => Promise<void> }) {
     await Promise.all([refresh(), reload()]);
   });
   return (
-    <Screen top={<><Logo /><RoundButton icon="user" label="Account" onPress={() => router.push('/account')} /></>} title="Join your laundry" sub="Enter the 6-digit code your laundry gave you."
+    <Screen top={<><Logo /><HomeButtons /></>} title="Join your laundry" sub="Enter the 6-digit code your laundry gave you."
       footer={<Button title={invite?.laundry ? `Join ${invite.laundry}` : 'Join'} disabled={code.length < 6 || Boolean(invite?.problem)} busy={busy !== null} onPress={join} />}>
       <CodeInput label="Invite code" value={code} onChange={change} disabled={busy !== null} />
       {invite?.problem && <Notice><T weight={600}>{invite.problem}</T></Notice>}
@@ -149,13 +148,14 @@ function Idle({ home, reload }: { home: RiderHome; reload: () => Promise<void> }
   const color = useColor();
   const { busy, run } = useAction();
   const on = home.is_online;
+  const onHold = Boolean(useProfile().on_hold_at);
   const name = home.laundry.name;
   return (
     <MapScreen
       map={<CampusMap markers={[shopMarker(home)]} />}
-      over={<Between><View style={{ backgroundColor: color.sheet, borderRadius: 24, paddingLeft: 12, paddingRight: 18 }}><Logo /></View><RoundButton icon="user" label="Account" onPress={() => router.push('/account')} /></Between>}
+      over={<Between><View style={{ backgroundColor: color.sheet, borderRadius: 24, paddingLeft: 10, paddingRight: 14, flexShrink: 1 }}><Logo /></View><HomeButtons /></Between>}
     >
-      {home.is_paused ? (
+      {onHold ? <HoldNotice /> : home.is_paused ? (
         <>
           <H1 size={28}>New orders are paused</H1>
           <P>{`${name} paused your new orders. Call ${name} to start again.`}</P>
@@ -172,27 +172,27 @@ function Idle({ home, reload }: { home: RiderHome; reload: () => Promise<void> }
   );
 }
 
-type RequestProps = { offer: Offer; home: RiderHome; here: Point | null; halls: Record<string, Point>; busy: string | null; onAnswer: (yes: boolean) => void; onExpire: () => void };
-function Request({ offer: o, home, here, halls, busy, onAnswer, onExpire }: RequestProps) {
+type RequestProps = { offer: Offer; home: RiderHome; here: Point | null; busy: string | null; onAnswer: (yes: boolean) => void; onExpire: () => void };
+function Request({ offer: o, home, here, busy, onAnswer, onExpire }: RequestProps) {
   const color = useColor();
   const now = useNow();
   const left = Math.max(0, Math.ceil((Date.parse(o.expires_at) - now) / 1000));
   useEffect(() => { if (left === 0) onExpire(); }, [left, onExpire]);
   const back = o.kind === 'return';
   const other = home.trips[0];
-  const place = halls[o.hostel] as Point | undefined;
+  const place = o.place;
   const ride = place && `${rideMinutes(place, home.laundry, home.vehicle)} min ride`;
-  // From the hall the rider is already going to, or from where they are now.
+  // From the place the rider is already going to, or from where they are now.
   const firstHall = other?.kind === 'pickup' && other.status === 'accepted' ? other.hostel : null;
-  const away = !place ? '' : firstHall ? (firstHall.name === o.hostel ? 'same hall' : `${rideMinutes(firstHall, place, home.vehicle)} min from ${firstHall.name}`) : here ? `${rideMinutes(here, place, home.vehicle)} min away` : '';
+  const away = !place ? '' : firstHall ? (firstHall.name === o.hostel ? 'same place' : `${rideMinutes(firstHall, place, home.vehicle)} min from ${firstHall.name}`) : here ? `${rideMinutes(here, place, home.vehicle)} min away` : '';
   const words = (...list: (string | null | undefined)[]) => list.filter(Boolean).join(', ') || undefined;
-  const hall = { title: o.hostel, sub: words(o.student, back ? ride : away) };
+  const from = { title: o.hostel, sub: words(o.student, back ? ride : away) };
   const shop = { title: home.laundry.name, sub: back ? 'Clean clothes are ready' : other ? `Same laundry as order ${other.order_number}` : words('Your laundry', ride) };
   return (
     <>
       <Between><H1 size={28}>{back ? 'Return trip' : other ? 'Another order' : 'New order'}</H1><Pill bg={color.peach}>{`Order ${o.order_number}`}</Pill></Between>
       <P>{other ? `You already have order ${other.order_number}. You can carry both.` : o.asked_riders > 1 ? `Sent to ${o.asked_riders} ${home.laundry.name} riders. The first to accept gets it.` : 'Sent only to you.'}</P>
-      <Route from={back ? shop : hall} to={back ? hall : shop} />
+      <Route from={back ? shop : from} to={back ? from : shop} />
       <ClothesStrip items={o.items} />
       <T weight={600} center>{left} seconds to answer</T>
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -203,8 +203,19 @@ function Request({ offer: o, home, here, halls, busy, onAnswer, onExpire }: Requ
   );
 }
 
-/** Opens turn-by-turn directions in the phone's Google Maps. */
-const directions = (to: Point) => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}&travelmode=two-wheeler`);
+const TRAVEL: Record<Vehicle, string> = { motorbike: 'two-wheeler', car: 'driving', bicycle: 'bicycling', foot: 'walking' };
+/** Opens turn-by-turn directions in the phone's Google Maps, for the way this rider travels. */
+const directions = (to: Point, by?: Vehicle | null) => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}&travelmode=${TRAVEL[by ?? 'motorbike']}&dir_action=navigate`);
+
+/** Where the customer on this trip is, if they chose to show it. The server hides a place older than two minutes. */
+function useCustomerPlace(trip: string | null) {
+  const { data } = useLive(trip && `customer-${trip}`, async () => {
+    const { data: place, error } = await supabase.from('customer_places').select('lat, lng').eq('trip_id', trip!).maybeSingle<Point>();
+    if (error) throw error;
+    return { place };
+  }, [{ table: 'customer_places', filter: `trip_id=eq.${trip}` }]);
+  return data?.place ?? null;
+}
 
 /** The student on a trip, with buttons to message and call them. */
 const Student = ({ t, chats, sub }: { t: Trip; chats: UnreadChat[]; sub: string }) =>
@@ -235,6 +246,7 @@ function Riding({ home, here, picked, setPicked, denied, reload, onDelivered }: 
   const stops = planRoute(home, here, picked);
   const stop = stops.find((s) => s.key === picked && s.ready) ?? stops[0];
   const [trip] = stop.trips;
+  const customer = useCustomerPlace(stop.atLaundry ? null : trip.id);
   const orders = home.trips.map((t) => t.id).sort().join();
   const step = (t: Trip, p_step: string) => call('update_trip', { p_trip: t.id, p_step });
 
@@ -246,18 +258,22 @@ function Riding({ home, here, picked, setPicked, denied, reload, onDelivered }: 
   const collects = stop.trips.filter((t) => t.kind === 'return');
   const markers: Marker[] = [
     ...stops.map((s) => ({ id: s.key, kind: s.atLaundry ? 'shop' as const : 'home' as const, label: s.name, lat: s.at.lat, lng: s.at.lng })),
+    ...(customer ? [{ id: 'customer', kind: 'person' as const, label: firstName(trip.student), ...customer }] : []),
     ...(here ? [{ id: 'rider', kind: 'rider' as const, label: 'You', ...here }] : []),
   ];
   const title = !stop.atLaundry ? (trip.kind === 'pickup' ? `Pick up at ${stop.name}` : `Return to ${stop.name}`) : drops.length ? `Drop off at ${stop.name}` : `Collect at ${stop.name}`;
   const way = alongRoads([...(here ? [here] : []), stop.at], home.vehicle);
   return (
-    <MapScreen map={<CampusMap markers={markers} line={way.points} dashed={!way.known} />}
-      over={<Button title={`Directions to ${stop.name}`} onPress={() => directions(stop.at)} />}>
+    <MapScreen map={<CampusMap markers={markers} line={way.points} dashed={!way.known} track />}
+      over={<Button title={`Directions to ${stop.name}`} onPress={() => directions(stop.at, home.vehicle)} />}>
       <Between><View style={{ flex: 1 }}><H1 size={26}>{title}</H1></View>{here && <Pill>{`${rideMinutes(here, stop.at, home.vehicle)} min`}</Pill>}</Between>
-      {denied && <T weight={600} tone={color.red}>Turn on location for Laundry Dash so the student can see you coming.</T>}
+      {denied && <T weight={600} tone={color.red}>Turn on location for Laundry Express so the customer can see you coming.</T>}
+      {customer && <P>{`${firstName(trip.student)} is showing you where they are. Look for them on the map.`}</P>}
+      {!stop.atLaundry && !denied && !trip.arrived_at && <P>{`${firstName(trip.student)} sees you on their map while this app is open, not while you’re in Google Maps.`}</P>}
       {home.trips.length > 1 && stops.length > 1 && <StopList stops={stops} at={stop.key} onPick={setPicked} />}
       <NewMessages chats={chats} except={stop.trips} />
       {!stop.atLaundry && <Student t={trip} chats={chats} sub={`Order ${trip.order_number}`} />}
+      {!stop.atLaundry && <Note from={trip.student ?? 'the customer'} note={trip.note} />}
       {!stop.atLaundry && trip.kind === 'pickup' && trip.arrived_at && <Button title="Count the clothes" onPress={() => setAtMap(false)} />}
       {!stop.atLaundry && trip.kind === 'pickup' && !trip.arrived_at && <Button title="I’ve arrived" busy={busy === 'arrived'} onPress={() => run('arrived', async () => { await step(trip, 'arrived'); setAtMap(false); await reload(); })} />}
       {!stop.atLaundry && trip.kind === 'return' && <Button title="Delivered" busy={busy === 'done'} onPress={() => run('done', async () => { await step(trip, 'done'); onDelivered(trip); await reload(); })} />}
@@ -308,7 +324,7 @@ function StopList({ stops, at, onPick }: { stops: Stop[]; at: string; onPick?: (
   );
 }
 
-/** At the hall: count the clothes with the student, who confirms on their own phone. */
+/** At the pickup place: count the clothes with the student, who confirms on their own phone. */
 function Collect({ trip, next, reload, chats, started, onBack }: { chats: UnreadChat[]; trip: Trip; next: string; reload: () => Promise<void>; started?: Counts; onBack: (counts: Counts) => void }) {
   const { busy, run } = useAction();
   const { categories } = useDraft();
@@ -348,6 +364,7 @@ function Collect({ trip, next, reload, chats, started, onBack }: { chats: Unread
       <BigNumber label={`Check that ${student} has this number`} n={trip.order_number} />
       <NewMessages chats={chats} except={[trip]} />
       <Student t={trip} chats={chats} sub={trip.hostel.name} />
+      <Note from={trip.student ?? 'the customer'} note={trip.note} />
       {trip.count_sent || trip.count_confirmed ? (
         <>
           <H2>{trip.count_confirmed ? `${student} confirmed ${plural(itemCount(trip.items), 'item')}` : `You counted ${plural(itemCount(trip.items), 'item')}`}</H2>

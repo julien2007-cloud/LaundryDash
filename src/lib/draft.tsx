@@ -2,9 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { estimateKg, type Counts } from './format';
 import { supabase } from './supabase';
-import type { Category, ClothingItem, OpenLaundry, Package } from './types';
+import type { Category, ClothingItem, OpenLaundry, Service } from './types';
 
-type Choice = { laundry: OpenLaundry; service: Package };
+type Choice = { laundry: OpenLaundry; service: Service };
 type Draft = {
   categories: Category[]; items: ClothingItem[]; counts: Counts; total: number; kg: number;
   add: (id: number, by: number) => void; replace: (next: Counts) => void;

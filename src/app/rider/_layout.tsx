@@ -1,6 +1,8 @@
 import { Stack } from 'expo-router';
 import { useColor } from '@/lib/theme';
 
+export { ErrorBoundary } from '@/components/crash';
+
 export default function Layout() {
   const color = useColor();
   return (

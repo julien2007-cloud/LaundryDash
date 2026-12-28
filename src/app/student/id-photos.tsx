@@ -18,7 +18,7 @@ export default function IdPhotos() {
   const profile = useProfile();
   const { refresh, signOut } = useAuth();
   const sent = profile.verification;
-  const [type, setType] = useState<IdType>(sent?.id_type ?? 'student_id');
+  const [type, setType] = useState<IdType>(profile.is_student ? (sent?.id_type ?? 'student_id') : 'ghana_card');
   // Each card keeps its own number and photos, so changing your mind loses nothing.
   const [numbers, setNumbers] = useState<Partial<Record<IdType, string>>>({ [type]: sent?.student_number ?? '' });
   const [taken, setTaken] = useState<Partial<Record<`${IdType} ${Side}`, Photo>>>({});
@@ -47,7 +47,7 @@ export default function IdPhotos() {
       footer={<Button title="Send my ID" disabled={!photos.front || !photos.back} busy={busy === 'send'} onPress={send} />}>
       {sent?.status === 'rejected' && <Notice><T weight={600}>We couldn’t approve your last photos</T><T>{sent.note ?? 'Please take clearer ones.'}</T></Notice>}
       <View style={{ gap: 12 }}>
-        <IdFields type={type} onType={setType} number={numbers[type] ?? ''} onNumber={(n) => setNumbers((x) => ({ ...x, [type]: n }))} />
+        <IdFields cardOnly={!profile.is_student} type={type} onType={setType} number={numbers[type] ?? ''} onNumber={(n) => setNumbers((x) => ({ ...x, [type]: n }))} />
         {(['front', 'back'] as const).map((side) => {
           const photo = photos[side];
           return (

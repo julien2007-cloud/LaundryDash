@@ -1,10 +1,11 @@
-# Laundry Dash
+# Laundry Express
 
-One phone app for students, riders and laundries. Built with Expo (React Native), TypeScript and Supabase.
+One phone app for students, other customers, riders and laundries. Built with Expo (React Native), TypeScript and Supabase.
 
 ## Put it on a phone
 
-You need a computer with [Node.js](https://nodejs.org) 22, and the Expo Go app on the phone.
+You need a computer with [Node.js](https://nodejs.org) 22.13 or newer, and the Expo Go app on the phone, from the Play Store or App Store.
+The app uses Expo 58, so Expo Go must be version 58. An iPhone needs iOS 16.4 or newer.
 
 1. **Get the code ready:** open a terminal in this folder and run `npm install`.
 2. **Make the database:** create a project at [supabase.com](https://supabase.com), then run:
@@ -32,9 +33,14 @@ Every sample account uses the password `laundry123`, so never load them on the l
 
 ### The admin website
 
-It shows every laundry, order, rider, student and payment, and it is where you approve laundries and students (by
-student ID, or Ghana Card for those without one), decide
-a disputed weight, add halls and change the rules. Everything you change is kept under History.
+It shows every laundry, order, rider, customer and payment, and it is where you approve laundries and customers (by
+student ID or Ghana Card), decide a disputed weight, answer reports, add halls and change the rules. Everything you change is kept under History.
+
+- **Reports:** what people send from Help in the app. You answer each one once, and they get an alert.
+- **An order that can't go on:** open it and choose Cancel the order. If it was paid, it shows under Money until you refund it in Paystack and tap "I sent it back".
+- **Someone who breaks the rules:** open the person or the laundry and put the account on hold. They see your reason.
+- **Money for laundries:** Money shows what you owe each one. Send it yourself, then tap "I paid them" so the laundry sees it under Sales.
+- **How people reach you:** fill in a phone number, WhatsApp and email under Rules. They show on the Help page in the app.
 
 There are no accounts or passwords. Each founder has a private link, opened once in each browser. After that,
 http://localhost:4000 opens straight away.
@@ -53,6 +59,47 @@ with the same name makes a new link and stops the old one. `remove_admin_link('Y
 The website files hold no secret. The database checks the key on every request and refuses everyone else. To put it online,
 `npm run admin:build` writes it to `dist/admin`, which any web host can serve over https. Then put the new address in place
 of `http://localhost:4000` in each link.
+
+### How customers join
+
+- **Students** choose their campus and hall or hostel, and a student ID or Ghana Card. They can also have to confirm their university email, see below.
+- **Everyone else** signs up with "I'm not a student" and a Ghana Card. They choose a hall, or write their own address and set its place on the map. The rider and the laundry of an order see that address, and so do you on the admin website. It must be within `max_pickup_km` of the laundry.
+
+You approve the ID of both on the admin website. In the database both have the role `student`, and `profiles.is_student` tells them apart.
+
+### Student email
+
+A student gets a 6-digit code at their university address: `@st.ug.edu.gh` (Outlook), `@upsamail.edu.gh` or `@st.gimpa.edu.gh` (both Gmail). It is off until you set it up:
+
+1. Make a Gmail address for the business and turn on 2-Step Verification. Then make an app password at https://myaccount.google.com/apppasswords.
+2. In Supabase, open Edge Functions, Secrets, and add `MAIL_USER` (the Gmail address) and `MAIL_PASSWORD` (the app password).
+3. Run `npx supabase functions deploy student-mail --use-api --no-verify-jwt`.
+4. On the admin website, under Rules, turn on "Students confirm their student email".
+
+From then on, new students confirm their email before they send their ID. Students you already approved are not asked.
+Other mail services work too: set `MAIL_HOST`, `MAIL_PORT` and `MAIL_FROM`. Supabase blocks ports 25 and 587.
+For another university, add its ending to `student_email_domains` in `app_settings`.
+
+### Forgotten passwords
+
+Someone who confirmed a student email, or added an email under Account, gets a code there from "Forgot your password?". This uses the
+same `MAIL_USER` and `MAIL_PASSWORD` as above, and one more function:
+
+```
+npx supabase functions deploy account --use-api --no-verify-jwt
+```
+
+For someone without an email, call the number on the account first, then make a code on the admin website, on that person's page.
+It works for one hour, on the same "Forgot your password?" page.
+
+### Discounts
+
+A laundry gives a discount from its first page: 5% to 70% off its washing prices, for a few hours, today, or up to a week. Pickup and
+return never change. An order keeps the price it was placed at. The commission is taken from the discounted price.
+
+Every customer who could order from that laundry gets an alert in the app, at most once a day from each laundry. The alert goes away when
+the discount ends. It only pops up on a phone after the customer turns on "Discount alerts on this phone", because the app stores
+don't allow offers without a yes.
 
 ### How laundries and riders join
 
@@ -73,16 +120,20 @@ select * from laundry_earnings;               -- per month: students paid, our c
 ```
 
 `app_settings` also has `require_verified_student`, `offer_seconds` (time to answer a request) and
-`max_trips_per_rider`. Keep `test_payments` false on the live project: when true, students can mark orders paid for free.
+`max_trips_per_rider`. Keep `test_payments` false on the live project: when true, customers can mark orders paid for free.
 
-These `app_settings` columns hold the rules for laundries and riders:
+These `app_settings` columns hold the other rules:
 
 | Setting | Starts as | What it does |
 | --- | --- | --- |
-| `commission_percent` | 8 | What Laundry Dash keeps from every order |
+| `commission_percent` | 8 | What Laundry Express keeps from every order |
 | `commission_on_transport` | true | true takes it from the full amount paid, false only from the washing |
 | `require_approved_laundry` | true | false lets a laundry open as soon as its setup is complete |
 | `require_courier_licence` | false | true makes the courier licence required for new riders on a motorbike or in a car |
+| `max_pickup_km` | 10 | How far an own address may be from the laundry. Halls have no limit |
+| `require_student_email` | false | true asks new students to confirm their university email |
+| `student_email_domains` | st.ug.edu.gh, upsamail.edu.gh, st.gimpa.edu.gh | The email endings that count as a student email |
+| `online_payments` | false | true takes payments with Paystack |
 | `required_documents` | six documents | The environmental permit and VAT certificate are optional |
 
 A change starts right away, and orders already placed keep their commission. If an approved laundry changes its documents, tax number or payout
@@ -98,38 +149,72 @@ pays for the actual weight. Above it, the student approves it or asks for one re
 
 ## Payments
 
-No provider is connected. To add one, start its checkout from the Pay screen (`src/app/student/order/[id].tsx`), save a
-row in `payments` from server code, and call `mark_paid` when the provider confirms. `mark_paid` checks the amount and
-currency, and can only be called with the secret key.
+Customers pay with [Paystack](https://paystack.com/gh): mobile money, bank transfer or card. It is off until you set it up:
 
-The app works out what each laundry is owed but does not send it. Until a provider is connected, pay laundries yourself
-from `laundry_earnings` and the payout details in `laundry_private`.
+1. Make a Paystack account. It starts in test mode, which takes no real money.
+2. In Paystack, under Settings, API Keys & Webhooks, copy the **test secret key** (`sk_test_…`). In Supabase, open Edge Functions, Secrets, and add it as `PAYSTACK_SECRET_KEY`. Never put it in this repository, in `.env.local` or in a chat.
+3. Run `npx supabase functions deploy paystack --use-api --no-verify-jwt`.
+4. On the same Paystack page, set the test webhook URL to `https://YOUR-PROJECT.supabase.co/functions/v1/paystack`.
+5. On the admin website, under Rules, turn on "Take payments with Paystack".
+
+To take real money, Paystack must first approve your business. Then put the live key (`sk_live_…`) in the same secret and set
+the live webhook URL. Payments made with the test key are marked Test on the admin website.
+
+How it works: the `paystack` function makes a row in `payments` and opens Paystack's page. When Paystack says someone paid,
+the function asks Paystack again by itself, then calls `mark_paid`, which checks the amount and currency. The app also asks
+when the customer comes back, so an order gets paid even if the webhook is missing. If someone pays twice, the second
+payment shows as "Refund this" on the admin website, and you refund it in Paystack.
+
+Paystack keeps its fee before it pays you, so the fee comes out of your commission. The app works out what each laundry is
+owed but does not send it. Pay laundries yourself, then save it on the Money page of the admin website.
+
+## The public website
+
+`website/` holds a small website that only gives information. Nobody can order or sign up on it. It is plain files, so upload
+that folder to any web host. The Privacy and Terms pages are made from the app's own: after changing those, run
+`npm run website` and upload the folder again. To show how people can reach you, fill in the Contact part of
+`website/index.html` and remove the word `hidden`.
 
 ## Before launch
 
-- You will hold ID cards of students, riders and laundry owners, tax papers and payout details. Get advice on Ghana's Data Protection Act before you collect real ones.
+- Use Paystack's live key, turn off `test_payments`, and make one small real payment yourself.
+- You will hold ID cards of customers, riders and laundry owners, tax papers and payout details. Get advice on Ghana's Data Protection Act before you collect real ones.
 - Phone numbers are not checked by text message, so someone could sign up with a number that isn't theirs. This needs a paid SMS account.
-- There is no "forgot password" yet, for the same reason. Reset a password from Supabase, under Authentication.
-- Android store builds need a Google Maps key, set through the `react-native-maps` plugin in `app.json`. Expo Go does not.
+- Fill in your phone number, WhatsApp and email under Rules, and set up the email for forgotten passwords.
+- The Terms and Privacy pages (`src/app/terms.tsx` and `src/app/privacy.tsx`) are a first draft. Have a lawyer in Ghana check them, and ask the Data Protection Commission about registering.
+- Google Maps in your own builds. In Expo Go, Android phones already show Google Maps and iPhones show Apple Maps, with no key. An Android store build shows a blank map without a key. An iPhone build shows Apple Maps until it has one. Google asks for a billing account with a card. Then:
+  1. In Google Cloud, turn on "Maps SDK for Android" and "Maps SDK for iOS".
+  2. Make two keys, and limit each one to its own Maps SDK. Also limit the iPhone key to the app id `com.laundryexpress.app`. Limit the Android key to that app id and the build's SHA-1 fingerprint, which exists after the first build. A copy from Google Play has another fingerprint, so add that one too.
+  3. Give the build the keys as `GOOGLE_MAPS_ANDROID_KEY` and `GOOGLE_MAPS_IOS_KEY` (see `app.config.js`): put them in `.env.local`, then run `npx eas-cli env:push preview --path .env.local`. Never put them in the code.
+  4. `npx eas-cli build -p android --profile preview` makes an app file you can install on Android phones (see `eas.json`).
+
+  Google lists maps in phone apps without a "map ID" as free, with no limit. The app uses none, so keep it that way.
 - Push alerts need an Expo project (`npx eas-cli init`), Firebase for Android and an Apple Developer account for iPhone. In Expo Go, screens update live but there are no alerts when the app is closed.
 - Ask the Postal and Courier Services Regulatory Commission whether your laundries' riders need a courier licence.
 - Riders share their location only while the app is open and the phone is unlocked. The app keeps the screen on during a trip. Sharing with the phone locked needs your own Android build.
-- The privacy policy, store listings and final item weights still have to be written.
+- The store listings and final item weights still have to be written.
 
 ## Maps and routes
 
+While a rider is on the way to a customer:
+
+- The customer sees the rider move, the road left and the minutes. They get an alert when the rider is about 3 minutes away.
+- The customer can turn on "Share my location". The rider then sees them on the map, during that trip and within 1 km of the pickup place.
+- The laundry sees all its riders who are out.
+- Both only work while the app is open on the phone that is sharing. A rider who opens Google Maps for directions stops sharing until they come back.
+
 Routes and riding times are worked out on the phone, from a copy of the roads around Legon in `src/lib/roads-data.json`.
 This is free and needs no account. The times are estimates and don't know about traffic. Outside that area the app draws a
-dashed straight line. When roads change, run `npm run roads`; for another campus, change `AREA` in `scripts/roads.mjs` first.
+dashed straight line. When roads change, run `npm run roads`; they cover the University of Ghana, UPSA and GIMPA. For a campus further away, change `AREA` in `scripts/roads.mjs` first, and add its halls on the admin website.
 The roads are © OpenStreetMap contributors (Open Database License), so keep that name on the maps.
 
 ## For developers
 
 ```
-src/app/         screens (student, rider, laundry)
+src/app/         screens (student = everyone who orders, rider, laundry)
 src/components/  shared design pieces and the map
 src/lib/         Supabase connection, live updates, location, routes, photos
-supabase/        tables, access rules, actions, sample data, tests
+supabase/        tables, access rules, actions, server functions, sample data, tests
 ```
 
 `npm run typecheck`, `npm run lint`, and `npm run test:db` (needs Docker: `npx supabase start`, then `npx supabase db reset`).

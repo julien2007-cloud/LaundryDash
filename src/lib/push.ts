@@ -16,6 +16,7 @@ export async function registerForPush(userId: string) {
     });
     if (Platform.OS === 'android') {
       await N.setNotificationChannelAsync('orders', { name: 'Orders', importance: N.AndroidImportance.MAX });
+      await N.setNotificationChannelAsync('offers', { name: 'Discounts', importance: N.AndroidImportance.DEFAULT });
     }
     const { granted } = await N.requestPermissionsAsync();
     if (!granted) return;
@@ -24,6 +25,26 @@ export async function registerForPush(userId: string) {
   } catch (e) {
     console.warn('Push alerts are off:', e);
   }
+}
+
+/** Runs when someone taps an alert on their phone, also when that tap opened the app. */
+export function onAlertTap(open: (order?: string, link?: string) => void) {
+  if (!supported) return () => {};
+  let stop = () => {};
+  let left = false;
+  import('expo-notifications').then((N) => {
+    if (left) return;
+    const go = (response: { notification: { request: { content: { data?: Record<string, unknown> } } } }) => {
+      N.clearLastNotificationResponse(); // so it does not open again next time
+      const { orderId, link } = response.notification.request.content.data ?? {};
+      open(orderId ? String(orderId) : undefined, link ? String(link) : undefined);
+    };
+    const first = N.getLastNotificationResponse();
+    if (first) go(first);
+    const tap = N.addNotificationResponseReceivedListener(go);
+    stop = () => tap.remove();
+  }).catch(() => {});
+  return () => { left = true; stop(); };
 }
 
 /** Stops alerts for this account before someone else signs in on the phone. */

@@ -6,6 +6,13 @@
   // working directory name when running `supabase init`.
   "project_id": "laundry-dash",
 
+  // These functions check who is asking by themselves: the app sends its sign-in or a code, and Paystack signs its messages.
+  "functions": {
+    "paystack": { "verify_jwt": false },
+    "student-mail": { "verify_jwt": false },
+    "account": { "verify_jwt": false }
+  },
+
   "api": {
     "enabled": true,
     // Port to use for the API URL.

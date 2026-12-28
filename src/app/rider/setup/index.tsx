@@ -8,7 +8,7 @@ import { useRiderSetup } from '@/lib/use-rider-setup';
 import { useColor } from '@/lib/theme';
 
 const STEPS: [RiderStep, string, string, IconName][] = [
-  ['photo', 'Your photo', 'Students see it', 'user'],
+  ['photo', 'Your photo', 'Customers see it', 'user'],
   ['card', 'Ghana Card', 'Number, front and back', 'id'],
   ['travel', 'How you travel', 'Motorbike, car, bicycle or on foot', 'bike'],
   ['emergency', 'Emergency contact', 'Someone we can call', 'phone'],
@@ -44,7 +44,7 @@ export function Parts({ page }: { page?: boolean }) {
           </View>
         ))}
       </Card>
-      <T tone={color.muted}>Students see only your name, phone number and photo. The rest is for your laundry and Laundry Dash.</T>
+      <T tone={color.muted}>Customers see only your name, phone number and photo. The rest is for your laundry and Laundry Express.</T>
     </Screen>
   );
 }

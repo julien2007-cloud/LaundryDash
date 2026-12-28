@@ -48,11 +48,11 @@ export default function Rider() {
           <H2>On now</H2>
           {r.current.map((t) => (
             <View key={t.trip_id} style={{ gap: 8 }}>
-              <ListRow left={<Square size={52} bg={color.peach}>{t.order_number}</Square>} title={t.student ?? 'Student'} sub={where(t)} right={<Chevron />} label={`Order ${t.order_number}`} onPress={() => openOrder(t.order_id)} />
+              <ListRow left={<Square size={52} bg={color.peach}>{t.order_number}</Square>} title={t.student ?? 'Customer'} sub={where(t)} right={<Chevron />} label={`Order ${t.order_number}`} onPress={() => openOrder(t.order_id)} />
               {t.status === 'accepted' && <ConfirmButton title="Give to another rider" confirm={`Yes, move order ${t.order_number}`} busy={busy === t.trip_id} onPress={() => move(t)} />}
             </View>
           ))}
-          {r.current.some((t) => t.status === 'accepted') && <P>Your other online riders are asked. If none accepts a pickup, the student’s order is not placed.</P>}
+          {r.current.some((t) => t.status === 'accepted') && <P>Your other online riders are asked. If none accepts a pickup, the customer’s order is not placed.</P>}
         </View>
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>{stat(r.trips_today, 'Trips today')}{stat(r.trips_week, 'Trips this week')}</View>
@@ -67,7 +67,7 @@ export default function Rider() {
         <View style={{ gap: 6 }}>
           <H2>Recent trips</H2>
           {r.recent.map((t) => (
-            <ListRow key={t.trip_id} left={<Square size={52}>{t.order_number}</Square>} title={t.student ?? 'Student'} sub={`${t.kind === 'pickup' ? 'Picked up at' : 'Returned to'} ${t.hostel}`}
+            <ListRow key={t.trip_id} left={<Square size={52}>{t.order_number}</Square>} title={t.student ?? 'Customer'} sub={`${t.kind === 'pickup' ? 'Picked up at' : 'Returned to'} ${t.hostel}`}
               right={<T weight={600}>{day(t.done_at)}</T>} label={`Order ${t.order_number}`} onPress={() => openOrder(t.order_id)} />
           ))}
         </View>
@@ -87,7 +87,7 @@ function Details({ r }: { r: RiderDetails }) {
   return (
     <View style={{ gap: 8 }}>
       <H2>Rider’s details</H2>
-      <P>Check that the photo and name match the Ghana Card. Students can’t see this.</P>
+      <P>Check that the photo and name match the Ghana Card. Customers can’t see this.</P>
       <Card style={{ paddingVertical: 14, paddingHorizontal: 16 }}>
         {d.ghana_card_number ? <Row label="Ghana Card" value={d.ghana_card_number} /> : null}
         {d.plate_number ? <Row label="Number plate" value={d.plate_number} /> : null}
