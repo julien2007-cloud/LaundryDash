@@ -91,7 +91,7 @@ function Details({ data }: Props) {
         <Field label="GhanaPost GPS address" placeholder="AK-000-0000" value={f.gps_address} onChangeText={set('gps_address')} autoCapitalize="characters" autoCorrect={false} />
       </View>
       <H2>Place on the map</H2>
-      {at && <View style={{ height: 170, borderRadius: 24, overflow: 'hidden', marginTop: -8 }}><CampusMap key={`${at.lat},${at.lng}`} markers={[{ id: 'shop', kind: 'shop', label: f.name, ...at }]} /></View>}
+      {at && <View style={{ height: 170, borderRadius: 24, overflow: 'hidden', marginTop: -8 }}><CampusMap still markers={[{ id: 'shop', kind: 'shop', label: f.name, ...at }]} /></View>}
       <View style={{ gap: 8, marginTop: -8 }}>
         <P>{at ? 'Your riders are sent here. Do this again if the pin is wrong.' : 'Stand at your laundry and tap the button. Your riders are sent here.'}</P>
         <Button kind="soft" title={at ? 'Set it again' : 'I’m at my laundry now'} busy={busy === 'here'} onPress={locate} />

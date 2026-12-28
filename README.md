@@ -182,13 +182,7 @@ that folder to any web host. The Privacy and Terms pages are made from the app's
 - Phone numbers are not checked by text message, so someone could sign up with a number that isn't theirs. This needs a paid SMS account.
 - Fill in your phone number, WhatsApp and email under Rules, and set up the email for forgotten passwords.
 - The Terms and Privacy pages (`src/app/terms.tsx` and `src/app/privacy.tsx`) are a first draft. Have a lawyer in Ghana check them, and ask the Data Protection Commission about registering.
-- Google Maps in your own builds. In Expo Go, Android phones already show Google Maps and iPhones show Apple Maps, with no key. An Android store build shows a blank map without a key. An iPhone build shows Apple Maps until it has one. Google asks for a billing account with a card. Then:
-  1. In Google Cloud, turn on "Maps SDK for Android" and "Maps SDK for iOS".
-  2. Make two keys, and limit each one to its own Maps SDK. Also limit the iPhone key to the app id `com.laundryexpress.app`. Limit the Android key to that app id and the build's SHA-1 fingerprint, which exists after the first build. A copy from Google Play has another fingerprint, so add that one too.
-  3. Give the build the keys as `GOOGLE_MAPS_ANDROID_KEY` and `GOOGLE_MAPS_IOS_KEY` (see `app.config.js`): put them in `.env.local`, then run `npx eas-cli env:push preview --path .env.local`. Never put them in the code.
-  4. `npx eas-cli build -p android --profile preview` makes an app file you can install on Android phones (see `eas.json`).
-
-  Google lists maps in phone apps without a "map ID" as free, with no limit. The app uses none, so keep it that way.
+- Your own Android app: `npx eas-cli init` once, then `npx eas-cli env:push preview --path .env.local`, then `npx eas-cli build -p android --profile preview`. That makes an app file you can install on Android phones (see `eas.json`). The map needs no key.
 - Push alerts need an Expo project (`npx eas-cli init`), Firebase for Android and an Apple Developer account for iPhone. In Expo Go, screens update live but there are no alerts when the app is closed.
 - Ask the Postal and Courier Services Regulatory Commission whether your laundries' riders need a courier licence.
 - Riders share their location only while the app is open and the phone is unlocked. The app keeps the screen on during a trip. Sharing with the phone locked needs your own Android build.
@@ -207,6 +201,11 @@ Routes and riding times are worked out on the phone, from a copy of the roads ar
 This is free and needs no account. The times are estimates and don't know about traffic. Outside that area the app draws a
 dashed straight line. When roads change, run `npm run roads`; they cover the University of Ghana, UPSA and GIMPA. For a campus further away, change `AREA` in `scripts/roads.mjs` first, and add its halls on the admin website.
 The roads are © OpenStreetMap contributors (Open Database License), so keep that name on the maps.
+
+The map pictures come from [OpenFreeMap](https://openfreemap.org), which is free for businesses and needs no key, account or
+card. It comes with no guarantee. If it is down, pins and routes still show on a plain background, and the app keeps trying.
+The map is a small web page inside the app (`src/components/map-page.ts`). It uses MapLibre, which the app carries in
+`src/lib/map-library.json`; `npm run map` downloads that again. Keep the credits in the corner of the map.
 
 ## For developers
 

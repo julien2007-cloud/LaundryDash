@@ -40,7 +40,7 @@ export default function PickupPlace() {
         <>
           <Field label="Address" placeholder="12 Palm Street, East Legon" hint="Add a landmark if your place is hard to find" value={address} onChangeText={setAddress} maxLength={120} />
           <H2>Place on the map</H2>
-          {at && <View style={{ height: 170, borderRadius: 24, overflow: 'hidden', marginTop: -8 }}><CampusMap key={`${at.lat},${at.lng}`} markers={[{ id: 'home', kind: 'home', label: 'You', ...at }]} /></View>}
+          {at && <View style={{ height: 170, borderRadius: 24, overflow: 'hidden', marginTop: -8 }}><CampusMap still markers={[{ id: 'home', kind: 'home', label: 'You', ...at }]} /></View>}
           <View style={{ gap: 8, marginTop: -8 }}>
             <P>{at ? 'Riders are sent here. Do this again if the pin is wrong.' : 'Stand at your address and tap the button. Riders are sent there.'}</P>
             <Button kind="soft" title={at ? 'Set it again' : 'I’m at my address now'} busy={busy === 'here'} onPress={locate} />

@@ -189,12 +189,6 @@ export function MapScreen({ map, over, children }: { map: ReactNode; over?: Reac
     </View>
   );
 }
-/** OpenStreetMap asks for its name wherever its roads are shown. */
-export function RoadCredit() {
-  const color = useColor();
-  // Above the panel, which covers the bottom 24 of the map.
-  return <View pointerEvents="none" style={{ position: 'absolute', right: 10, bottom: 32, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: color.sheet }}><T size={11} tone={color.muted}>Roads © OpenStreetMap</T></View>;
-}
 export function Sheet({ children }: { children: ReactNode }) {
   const color = useColor();
   const inset = useSafeAreaInsets();
