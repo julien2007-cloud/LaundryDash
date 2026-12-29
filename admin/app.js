@@ -70,6 +70,15 @@
     off: 'No Paystack secret key is saved, or it is the wrong one. It has to start with sk_live_ or sk_test_.',
   };
 
+  /** Asks the paystack function to do something with a laundry's share. It passes on this founder's key. */
+  async function pay(action, args) {
+    const r = await fetch(`${config.url}/functions/v1/paystack`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin-key': key ?? '' }, body: JSON.stringify({ action, ...args }) })
+      .catch(() => { throw new Error('Could not reach the payment code. Check your internet. If that is fine, run: npx supabase functions deploy paystack --use-api --no-verify-jwt'); });
+    const body = await r.json().catch(() => ({}));
+    if (r.ok) return body;
+    throw new Error(body.error && body.error !== 'Sign in again to do this' ? body.error : 'The payment code online is too old. Run: npx supabase functions deploy paystack --use-api --no-verify-jwt');
+  }
+
   /** Links to private files work for ten minutes. */
   const links = new Map();
   async function fileUrl(bucket, path) {
@@ -155,6 +164,45 @@
         : card('Put on hold', h('p', { class: 'muted' }, 'Stops new orders for a customer, a rider or a laundry. Orders already going on carry on.'), h('label', null, 'Why? They will see this', why), h('div', { class: 'actions' }, h('button', { class: 'button', onclick: hold(true) }, 'Put on hold'))),
       card('Forgot their password?', h('p', { class: 'muted' }, a.can_reset_by_email ? 'They can do it alone in the app: a code goes to their email. If they can’t open that email, make a code here.' : 'They have no confirmed email, so they need a code from you.'),
         h('p', null, 'First call the number on this account, so you know it is them.'), h('div', { class: 'actions' }, h('button', { class: 'button', onclick: make }, 'Make a code')), code));
+  }
+
+  /** Turns on Paystack's automatic split for one laundry: its share of each payment then goes straight to its payout account. */
+  function splitCard(id, l, p, mode, splits) {
+    const now = splits.find((s) => s.mode === mode);
+    const box = h('div', { 'aria-live': 'polite' });
+    const to = [p.payout_provider, p.payout_number, p.payout_name].filter(Boolean).join(', ');
+    const setUp = async (e) => {
+      const start = e.target;
+      start.disabled = true;
+      try {
+        const d = await pay('split-banks', { laundry: id });
+        const same = (b) => d.provider && (b.name.toLowerCase().includes(d.provider.toLowerCase()) || (d.provider === 'Telecel' && /voda/i.test(b.name)) || (d.provider === 'AT' && /airtel|tigo/i.test(b.name)));
+        const pick = h('select', { required: true }, h('option', { value: '' }, 'Choose'), d.banks.map((b) => h('option', { value: b.code }, b.name)));
+        pick.value = d.banks.filter(same).length === 1 ? d.banks.find(same).code : '';
+        const save = (ev) => {
+          ev.preventDefault();
+          act(ev.submitter, 'The automatic split is on', async () => {
+            const { name } = await pay('split-check', { laundry: id, bank: pick.value });
+            const ask = name ? `Paystack says ${d.number} belongs to: ${name}\n\nThe laundry wrote: ${d.account_name}\n\nSend this laundry's share there from now on?`
+              : `Paystack could not show the name on ${d.number}. Call ${l.name} and check the number first, because money sent to a wrong number is hard to get back.\n\nThe laundry wrote: ${d.account_name}\n\nSend this laundry's share there from now on?`;
+            if (!window.confirm(ask)) throw new Error('Nothing changed');
+            await pay('split-on', { laundry: id, bank: pick.value });
+          });
+        };
+        box.replaceChildren(h('form', { onsubmit: save }, h('label', null, d.channel === 'mobile_money' ? 'Network' : 'Bank', pick), h('div', { class: 'actions' }, h('button', { class: 'button main' }, 'Check the account and turn it on'))));
+        start.hidden = true;
+      } catch (error) { toast(error.message); start.disabled = false; }
+    };
+    const stop = (e) => { if (window.confirm(`Turn off the automatic split for ${l.name}? New payments then come to you, and you pay the laundry yourself.`)) act(e.target, 'The automatic split is off', () => call('admin_stop_split', { p_laundry: id })); };
+    const on = (title) => h('div', { class: 'actions' }, h('button', { class: 'button main', onclick: setUp }, title));
+    const off = h('div', { class: 'actions' }, h('button', { class: 'button', onclick: stop }, 'Turn it off'));
+    const test = mode === 'test' && h('p', { class: 'muted small' }, 'The test Paystack key is saved, so this is only for trying it out. Turn it on again after you save the live key.');
+    if (l.status !== 'active') return card('Automatic split', h('p', { class: 'muted' }, 'You can turn this on once the laundry is approved.'));
+    if (mode !== 'live' && mode !== 'test') return card('Automatic split', h('p', { class: 'muted' }, 'Save the Paystack secret key in Supabase first. The Rules page says if it is there.'));
+    if (now?.is_current) return card('Automatic split', h('p', null, pill('done', 'On')), h('p', null, `Paystack sends this laundry’s share of each new payment to ${to}. Your commission stays with you.`), test, off);
+    return h('section', { class: `card ${now ? 'peach' : ''}` }, h('h2', null, 'Automatic split'),
+      h('p', null, now ? 'Paused, because the payout details changed. Payments come to you until you turn it on again.' : 'Off. Payments come to you, and you pay the laundry yourself.'),
+      h('p', { class: 'muted' }, `When it is on, Paystack sends the laundry’s share of each payment to ${to}. That can be before the clothes are washed.`), test, on(now ? 'Turn it on again' : 'Set it up'), box, now && off);
   }
 
   /** A picture, or a page icon for a PDF. Opens in a new tab. */
@@ -323,7 +371,7 @@
     },
 
     'laundries/:id': {
-      load: (id) => call('admin_laundry', { p_laundry: id }),
+      load: async (id) => { const [d, splits, mode] = await Promise.all([call('admin_laundry', { p_laundry: id }), call('admin_splits', { p_laundry: id }), payMode()]); return { ...d, splits, mode }; },
       draw(d, id) {
         const l = d.laundry;
         const p = d.private ?? {};
@@ -347,8 +395,9 @@
             card('Business', facts(['Address', l.address], ['GhanaPost GPS', l.gps_address], ['On the map', mapLink(l, 'Open the map')], ['Phone', callLink(l.phone)], ['Signs in with', callLink(d.sign_in_phone)],
               ['Open', `${clock(l.opens_at)} to ${clock(l.closes_at)}`], ['Days', l.open_days.map((x) => DAYS[x]).join(', ')], ['Sent for a check', when(p.submitted_at)], ['Last checked', when(p.reviewed_at)])),
             card('Owner and payout', facts(['Owner, as on the Ghana Card', p.owner_name], ['Tax number', p.tax_number], ['Paid by', p.payout_channel && words(p.payout_channel)], ['Provider', p.payout_provider], ['Account name', p.payout_name], ['Account number', p.payout_number])),
+            splitCard(id, l, p, d.mode, d.splits),
             card('Prices', facts(['Wash and fold', l.price_per_kg !== null && `${cedi(l.price_per_kg)} per kg`], ...d.packages.map((x) => [x.name, `${cedi(x.price_per_kg)} per kg`]), ['Transport, both ways', cedi(l.transport_fee)])),
-            card('Money so far', facts(['Paid orders', d.money.paid_orders], ['Customers paid', cedi(d.money.students_paid)], ['Your commission', cedi(d.money.commission)], ['Laundry gets', cedi(d.money.laundry_gets)], ['You sent', cedi(d.balance.sent)], ['You still owe', link('money', cedi(d.balance.owed))])),
+            card('Money so far', facts(['Paid orders', d.money.paid_orders], ['Customers paid', cedi(d.money.students_paid)], ['Your commission', cedi(d.money.commission)], ['Laundry gets', cedi(d.money.laundry_gets)], ['Sent by Paystack', cedi(d.balance.by_paystack)], ['You sent', cedi(d.balance.sent - d.balance.by_paystack)], d.balance.owed < 0 ? ['They owe you', link('money', cedi(-d.balance.owed))] : ['You still owe', link('money', cedi(d.balance.owed))])),
             card('Discounts', table(d.discounts, [['Off', (x) => [`${x.percent}%`, x.is_on && [' ', pill('done', 'Now')]]], ['Started', (x) => when(x.starts_at)], ['Ends', (x) => when(x.ends_at)], ['Customers told', (x) => x.told, 'num']], 'None yet.')),
             card('Ratings', h('p', null, stars(d.rating)), d.ratings.length > 0 && table(d.ratings, [['Order', (r) => link(`orders/${r.order_id}`, r.order_number)], ['Stars', (r) => `★ ${r.laundry_stars}`], ['Comment', (r) => r.comment || '–']], '')),
             card('Riders', table(d.riders, [['Name', (r) => link(`riders/${r.id}`, r.name)], ['Now', (r) => (r.is_paused ? 'Paused' : r.is_online ? 'Online' : 'Offline')]], 'No riders yet.'))),
@@ -443,21 +492,22 @@
       draw(d, _, q) {
         const to = (m) => (m.payout_number ? `${m.payout_provider} ${m.payout_number}, ${m.payout_name}` : 'No payout details');
         const pay = d.balances.find((b) => b.laundry_id === q.edit);
-        const amount = h('input', { type: 'number', step: '0.01', min: '0.01', max: pay && (pay.owed / 100).toFixed(2), required: true, value: pay ? (pay.owed / 100).toFixed(2) : '' });
+        const theirs = pay?.owed < 0; // after a refund, a laundry can owe you
+        const amount = h('input', { type: 'number', step: '0.01', min: '0.01', max: pay && (Math.abs(pay.owed) / 100).toFixed(2), required: true, value: pay ? (Math.abs(pay.owed) / 100).toFixed(2) : '' });
         const note = h('input', { maxlength: 200, placeholder: 'For example: the MoMo transaction number' });
         const close = () => { q.edit = null; dirty = false; show(); };
-        const sent = (e) => { e.preventDefault(); act(e.submitter, 'Payment saved', async () => { await call('admin_add_payout', { p_laundry: pay.laundry_id, p_amount: Math.round(Number(amount.value) * 100), p_note: note.value }); q.edit = null; }); };
-        const undo = (p) => (e) => { if (window.confirm(`Remove ${cedi(p.amount)} to ${p.laundry}? Do this only if you wrote it down by mistake.`)) act(e.target, 'Removed', () => call('admin_remove_payout', { p_payout: p.id })); };
+        const sent = (e) => { e.preventDefault(); act(e.submitter, 'Payment saved', async () => { await call('admin_add_payout', { p_laundry: pay.laundry_id, p_amount: Math.round(Number(amount.value) * 100) * (theirs ? -1 : 1), p_note: note.value }); q.edit = null; }); };
+        const undo = (p) => (e) => { if (window.confirm(`Remove ${cedi(Math.abs(p.amount))} ${p.amount < 0 ? 'from' : 'to'} ${p.laundry}? Do this only if you wrote it down by mistake.`)) act(e.target, 'Removed', () => call('admin_remove_payout', { p_payout: p.id })); };
         const sum = (k) => d.months.reduce((n, m) => n + Number(m[k]), 0);
         return [
           head('Money'),
           h('section', { class: 'tiles' }, [['Customers paid', sum('students_paid')], ['Your commission', sum('commission')], ['For the laundries', sum('laundry_gets')]].map(([k, v]) => h('div', { class: 'tile' }, h('span', { class: 'muted' }, `${k}, in all`), h('b', null, cedi(v))))),
-          h('section', null, h('h2', null, 'What you owe each laundry'), h('p', { class: 'muted small' }, 'The app does not send this money. Send it yourself by mobile money or bank, then save it here so the laundry sees it. Test payments don’t count.'),
-            table(d.balances, [['Laundry', (b) => link(`laundries/${b.laundry_id}`, b.laundry)], ['Earned', (b) => cedi(b.earned), 'num'], ['You sent', (b) => cedi(b.sent), 'num'], ['You owe', (b) => h('b', null, cedi(b.owed)), 'num'], ['Pay it to', to],
-              ['', (b) => b.owed > 0 && h('button', { class: 'button', 'aria-label': `Save a payment to ${b.laundry}`, onclick: () => { q.edit = b.laundry_id; dirty = false; show().then(() => document.getElementById('pay')?.scrollIntoView({ block: 'center' })); } }, 'I paid them'), 'num']], 'Nothing yet.')),
-          pay && h('form', { class: 'card peach', id: 'pay', onsubmit: sent }, h('h2', null, `Money you sent to ${pay.laundry}`), h('p', null, to(pay)), h('label', null, 'How much, in GH₵', amount), h('label', null, 'Note. The laundry sees it', note),
+          h('section', null, h('h2', null, 'What you owe each laundry'), h('p', { class: 'muted small' }, 'With the automatic split on, Paystack sends the laundry its share. You turn that on from the laundry’s page. Anything else you owe, send yourself by mobile money or bank, then save it here so the laundry sees it. Test payments don’t count.'),
+            table(d.balances, [['Laundry', (b) => link(`laundries/${b.laundry_id}`, b.laundry)], ['Earned', (b) => cedi(b.earned), 'num'], ['Sent by Paystack', (b) => cedi(b.by_paystack), 'num'], ['You sent', (b) => cedi(b.sent - b.by_paystack), 'num'], ['You owe', (b) => h('b', null, b.owed < 0 ? `They owe you ${cedi(-b.owed)}` : cedi(b.owed)), 'num'], ['Pay it to', to],
+              ['', (b) => b.owed !== 0 && h('button', { class: 'button', 'aria-label': `Save a payment ${b.owed < 0 ? 'from' : 'to'} ${b.laundry}`, onclick: () => { q.edit = b.laundry_id; dirty = false; show().then(() => document.getElementById('pay')?.scrollIntoView({ block: 'center' })); } }, b.owed < 0 ? 'They paid me back' : 'I paid them'), 'num']], 'Nothing yet.')),
+          pay && h('form', { class: 'card peach', id: 'pay', onsubmit: sent }, h('h2', null, theirs ? `Money ${pay.laundry} gave back` : `Money you sent to ${pay.laundry}`), h('p', null, theirs ? 'Paystack sent them their share of a payment that was refunded or paid twice.' : to(pay)), h('label', null, 'How much, in GH₵', amount), h('label', null, 'Note. The laundry sees it', note),
             h('div', { class: 'actions' }, h('button', { class: 'button main' }, 'Save'), h('button', { class: 'button', type: 'button', onclick: close }, 'Close'))),
-          d.payouts.length > 0 && h('section', null, h('h2', null, 'Money you sent'), table(d.payouts, [['Laundry', (p) => link(`laundries/${p.laundry_id}`, p.laundry)], ['Amount', (p) => cedi(p.amount), 'num'], ['Note', (p) => p.note || '–'], ['Saved by', (p) => p.admin_name || 'Admin'], ['When', (p) => when(p.created_at), 'num'], ['', (p) => h('button', { class: 'button', 'aria-label': `Remove ${cedi(p.amount)} to ${p.laundry}`, onclick: undo(p) }, 'Remove'), 'num']], '')),
+          d.payouts.length > 0 && h('section', null, h('h2', null, 'Money you sent or got back'), table(d.payouts, [['Laundry', (p) => link(`laundries/${p.laundry_id}`, p.laundry)], ['Amount', (p) => (p.amount < 0 ? `Got back ${cedi(-p.amount)}` : cedi(p.amount)), 'num'], ['Note', (p) => p.note || '–'], ['Saved by', (p) => p.admin_name || 'Admin'], ['When', (p) => when(p.created_at), 'num'], ['', (p) => h('button', { class: 'button', 'aria-label': `Remove ${cedi(p.amount)} to ${p.laundry}`, onclick: undo(p) }, 'Remove'), 'num']], '')),
           h('section', null, h('h2', null, 'By month and laundry'), h('p', { class: 'muted small' }, 'Paystack keeps its fee before it pays you, so what reaches your bank is a little less than what customers paid.'),
             table(d.months, [['Month', (m) => dateOnly(m.month, { month: 'long', year: 'numeric' })], ['Laundry', (m) => link(`laundries/${m.laundry_id}`, m.laundry)], ['Paid orders', (m) => m.paid_orders, 'num'], ['Customers paid', (m) => cedi(m.students_paid), 'num'], ['Your commission', (m) => cedi(m.commission), 'num'], ['Laundry gets', (m) => h('b', null, cedi(m.laundry_gets)), 'num']], 'Nothing has been paid yet.')),
           h('section', null, h('h2', null, 'Latest payments'), d.payments.some((p) => p.refund_due) && h('p', null, 'To refund: open the payment in your Paystack dashboard with its reference, send the money back, then tap “I sent it back” here.'), table(d.payments, [['Order', (p) => link(`orders/${p.order_id}`, p.order_number)], ['Customer', (p) => p.student ?? 'Account deleted'], ['Status', payPill], ['By', (p) => words(p.channel)], ['Reference', (p) => h('span', { class: 'small muted' }, p.reference)], ['Amount', (p) => cedi(p.amount), 'num'], ['When', (p) => when(p.paid_at ?? p.created_at), 'num'], ['', refund, 'num']], 'No payments yet.')),

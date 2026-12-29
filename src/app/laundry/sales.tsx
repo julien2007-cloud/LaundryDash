@@ -23,6 +23,7 @@ export default function Sales() {
   if (!data) return <Loading error={error} onRetry={reload} />;
 
   const { today, days, month, balance, payouts } = data;
+  const ours = balance.sent - (balance.by_paystack ?? 0);
   const sold = days.find((d) => d.day === picked) ?? days[days.length - 1];
   const isToday = sold.day === today;
   const name = (day: string) => DAYS[new Date(`${day}T00:00:00Z`).getUTCDay()];
@@ -59,14 +60,16 @@ export default function Sales() {
         </View>
       </Card>
       <View style={{ flexDirection: 'row', gap: 8 }}>{stat('Last 7 days', week)}{stat('This month', month.laundry_gets)}</View>
-      {balance.earned > 0 && (
+      {(balance.earned > 0 || balance.sent !== 0) && (
         <Card>
-          <View><H2>Money we owe you</H2><P>Customers pay Laundry Express, and we send you your share.</P></View>
+          <View><H2>Your share</H2><P>{balance.by_paystack ? 'Paystack sends your share of a payment to your payout account, usually by the next working day. We send the rest ourselves.' : 'Customers pay Laundry Express, and we send you your share.'}</P></View>
           <Row label="Your share so far" value={cediExact(balance.earned)} />
-          <Row label="Sent to you" value={cediExact(balance.sent)} />
+          {balance.by_paystack ? <Row label="Sent by Paystack" value={cediExact(balance.by_paystack)} /> : null}
+          {(ours > 0 || !balance.by_paystack) && <Row label={balance.by_paystack ? 'Sent by us' : 'Sent to you'} value={cediExact(ours)} />}
           <Line />
-          <TotalRow label="Still to come" value={cediExact(balance.owed)} size={22} />
-          {payouts.map((p) => <Row key={p.id} label={`${day(p.created_at)}${p.note ? `, ${p.note}` : ''}`} value={cediExact(p.amount)} />)}
+          <TotalRow label={balance.owed < 0 ? 'You owe Laundry Express' : 'Still to come'} value={cediExact(Math.abs(balance.owed))} size={22} />
+          {balance.owed < 0 && <P>A customer got their money back after your share was sent. We will contact you about it.</P>}
+          {payouts.map((p) => <Row key={p.id} label={`${p.amount < 0 ? 'You gave back, ' : ''}${day(p.created_at)}${p.note ? `, ${p.note}` : ''}`} value={cediExact(Math.abs(p.amount))} />)}
         </Card>
       )}
       {sold.orders > 0 && (

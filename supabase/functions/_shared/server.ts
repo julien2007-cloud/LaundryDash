@@ -4,14 +4,15 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 /** Supabase gives every function its own project's keys. Newer projects have a list of keys, older ones a single key. */
 const list = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}') as Record<string, string>;
 const secret = list.default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-export const db = createClient(Deno.env.get('SUPABASE_URL')!, secret!, { auth: { persistSession: false, autoRefreshToken: false } });
+export const connect = (headers: Record<string, string> = {}) => createClient(Deno.env.get('SUPABASE_URL')!, secret!, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers } });
+export const db = connect();
 
 /** A problem the person can read and act on. Any other error stays in the logs. */
 export class Problem extends Error {}
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-retry-count, x-region',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, x-admin-key, apikey, content-type, x-retry-count, x-region',
   'Content-Type': 'application/json',
 };
 export const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
@@ -36,8 +37,8 @@ export async function userOf(req: Request) {
 }
 
 /** Calls a database function that only the server may use. */
-export async function call<T>(fn: string, args: Record<string, unknown>) {
-  const { data, error } = await db.rpc(fn, args);
+export async function call<T>(fn: string, args: Record<string, unknown>, as = db) {
+  const { data, error } = await as.rpc(fn, args);
   if (error?.code === 'P0001') throw new Problem(error.message); // written for people, in the database function
   if (error) throw new Error(`${fn}: ${error.message}`);
   return data as T;

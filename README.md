@@ -173,8 +173,20 @@ the function asks Paystack again by itself, then calls `mark_paid`, which checks
 when the customer comes back, so an order gets paid even if the webhook is missing. If someone pays twice, the second
 payment shows as "Refund this" on the admin website, and you refund it in Paystack.
 
-Paystack keeps its fee before it pays you, so the fee comes out of your commission. The app works out what each laundry is
-owed but does not send it. Pay laundries yourself, then save it on the Money page of the admin website.
+Paystack keeps its fee before it pays you, so the fee comes out of your commission.
+
+### Sharing out the money
+
+With the **automatic split**, Paystack sends each laundry its share of a payment and you your commission. It uses a Paystack subaccount for
+each laundry. Turn it on for one laundry at a time: on the admin website, open the laundry, choose Set it up under Automatic split, pick
+the bank or network and check the name Paystack shows. It counts for payments that start after that.
+
+- Paystack can send the share before the clothes are washed. If you refund a customer later, the Money page says the laundry owes you. Tap "They paid me back" when it is settled.
+- If a laundry changes its payout details, its split pauses until you turn it on again.
+- If Paystack refuses a split, or your commission is 2% or less, the customer can still pay. The money then comes to you.
+- Test and live keys have their own subaccounts, so turn the split on again after you change from test to live.
+
+For a laundry without the split, all of the money comes to you. Pay the laundry yourself, then save it on the Money page.
 
 ## The public website
 

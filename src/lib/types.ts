@@ -157,8 +157,8 @@ export type LaundrySales = {
   month: { orders: number; laundry_gets: number };
   /** The paid orders of `day`. */
   orders: { id: string; order_number: number; student_name: string | null; paid_at: string; final_kg: number; laundry_amount: number }[];
-  /** Online payments go to Laundry Express, which sends the laundry its share. */
-  balance: { earned: number; sent: number; owed: number };
+  /** The laundry's share. `sent` counts what Paystack sent by itself too. `owed` is below zero when the laundry has to give money back. */
+  balance: { earned: number; sent: number; by_paystack?: number; owed: number };
   payouts: { id: string; amount: number; note: string; created_at: string }[];
 };
 export type LaundryRatings = Rating & { ratings: { order_id: string; order_number: number; stars: number; comment: string; created_at: string }[] };
