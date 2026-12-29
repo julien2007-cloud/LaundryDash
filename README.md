@@ -157,8 +157,16 @@ Customers pay with [Paystack](https://paystack.com/gh): mobile money, bank trans
 4. On the same Paystack page, set the test webhook URL to `https://YOUR-PROJECT.supabase.co/functions/v1/paystack`.
 5. On the admin website, under Rules, turn on "Take payments with Paystack".
 
-To take real money, Paystack must first approve your business. Then put the live key (`sk_live_…`) in the same secret and set
-the live webhook URL. Payments made with the test key are marked Test on the admin website.
+To take real money, Paystack must first approve your business. Then:
+
+1. Run `npx supabase functions deploy paystack --use-api --no-verify-jwt`, so the newest version is online.
+2. In Paystack, set the **live** webhook URL to the same address as in step 4 above. The live one is separate from the test one.
+3. In Supabase, open Edge Functions, Secrets, and replace `PAYSTACK_SECRET_KEY` with the live **secret** key (`sk_live_…`). The app never uses the public key.
+4. On the admin website, open Rules. It says which key is saved. Turn on "Take payments with Paystack" and turn off "Test payments".
+
+For a cheap first try, set your own laundry to GH₵1 per kg with no transport fee, place one order and pay it. Refund it in Paystack if you
+like. To go back to pretend money, save the test key again. Payments made with the test key are marked Test on the admin website and are
+never part of what you owe a laundry, but the totals on Today, Money and Sales do count them.
 
 How it works: the `paystack` function makes a row in `payments` and opens Paystack's page. When Paystack says someone paid,
 the function asks Paystack again by itself, then calls `mark_paid`, which checks the amount and currency. The app also asks

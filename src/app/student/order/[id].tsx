@@ -229,8 +229,8 @@ function Reweigh({ o }: Props) {
   );
 }
 
-/** Paystack's answer about this order. `url` is its payment page. */
-type Payment = { status: 'paid' | 'processing' | 'open'; url?: string };
+/** Paystack's answer about this order. `url` is its payment page. `test` means Paystack takes no real money yet. */
+type Payment = { status: 'paid' | 'processing' | 'open'; test?: boolean; url?: string };
 
 function Pay({ o, reload }: Props) {
   const color = useColor();
@@ -240,6 +240,7 @@ function Pay({ o, reload }: Props) {
   const toast = useToast();
   const [channel, setChannel] = useState<Channel>('mobile_money');
   const [email, setEmail] = useState('');
+  const [testKey, setTestKey] = useState(false);
   const online = Boolean(settings?.online_payments);
   const test = !online && Boolean(settings?.test_payments);
   const started = online && Boolean(o.payment_started);
@@ -247,15 +248,16 @@ function Pay({ o, reload }: Props) {
   const needsEmail = online && !profile.receipt_email && !profile.verification?.email_verified_at;
   const price = cediExact(o.final_price!);
 
-  // Once a payment has started, keep asking Paystack about it until it is paid. Coming back from its page asks at once.
+  // Asks once when the page opens. Once a payment has started, it keeps asking until it is paid. Coming back from Paystack's page asks at once.
   useEffect(() => {
-    if (!started) return;
-    const look = () => { ask<Payment>('paystack', { action: 'check', order: o.id }).then((r) => { if (r.status === 'paid') reload(); }, () => {}); };
+    if (!online) return;
+    const look = () => { ask<Payment>('paystack', { action: 'check', order: o.id }).then((r) => { setTestKey(Boolean(r.test)); if (r.status === 'paid') reload(); }, () => {}); };
     look();
+    if (!started) return;
     const timer = setInterval(() => { if (AppState.currentState !== 'background') look(); }, 10000);
     const back = AppState.addEventListener('change', (s) => { if (s === 'active') look(); });
     return () => { clearInterval(timer); back.remove(); };
-  }, [started, o.id, reload]);
+  }, [online, started, o.id, reload]);
   // On an iPhone, Paystack's page lies over the app. Close it when Paystack sends the person back, or when the money has arrived.
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
@@ -298,7 +300,7 @@ function Pay({ o, reload }: Props) {
       <H2>Pay with</H2>
       <ChannelCards value={channel} onChange={setChannel} />
       {needsEmail && <Field label="Email for your receipt" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" maxLength={100} />}
-      <Notice>{online ? <T>You pay on Paystack’s page, then come back here. You can use a card there too.</T> : test ? <T>This is a test payment. No money is taken.</T> : <T>Payments in the app aren’t ready yet.</T>}</Notice>
+      <Notice>{testKey ? <T>This is a test payment on Paystack’s page. No real money is taken.</T> : online ? <T>You pay on Paystack’s page, then come back here. You can use a card there too.</T> : test ? <T>This is a test payment. No money is taken.</T> : <T>Payments in the app aren’t ready yet.</T>}</Notice>
       {o.weighing && <><H2>{`${o.laundry.name}’s scale photo`}</H2><ScalePhoto path={o.weighing.photo} height={180} /></>}
     </Screen>
   );

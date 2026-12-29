@@ -62,6 +62,14 @@
     throw new Error(error.message);
   }
 
+  /** Which Paystack key is saved: live, test, off, or null when it can't be checked. */
+  const payMode = () => fetch(`${config.url}/functions/v1/paystack?mode`).then((r) => r.json()).then((r) => r.mode ?? null, () => null);
+  const PAY_MODE = {
+    live: 'The live Paystack key is saved: customers pay with real money.',
+    test: 'The test Paystack key is saved: no real money is taken. To take real money, save the live secret key (sk_live_…) in Supabase.',
+    off: 'No Paystack secret key is saved, or it is the wrong one. It has to start with sk_live_ or sk_test_.',
+  };
+
   /** Links to private files work for ten minutes. */
   const links = new Map();
   async function fileUrl(bucket, path) {
@@ -484,7 +492,7 @@
     },
 
     rules: {
-      load: () => call('admin_settings'),
+      load: async () => { const [d, mode] = await Promise.all([call('admin_settings'), payMode()]); return { ...d, mode }; },
       draw(d) {
         const s = d.settings;
         const inputs = {};
@@ -511,6 +519,7 @@
         const groups = [...new Set(d.items.map((i) => i.category))];
         return [
           head('Rules'), h('p', { class: 'muted' }, 'Changes start right away. Orders already placed keep their commission.'),
+          h('section', { class: `card${d.mode === 'live' ? '' : ' peach'}` }, h('h2', null, 'Payments'), h('p', null, PAY_MODE[d.mode] ?? 'Could not check Paystack. Run: npx supabase functions deploy paystack --use-api --no-verify-jwt', d.mode === 'live' && !s.online_payments && ' But “Take payments with Paystack” is off below, so nobody can pay yet.')),
           h('form', { class: 'card', onsubmit: save },
             h('div', { class: 'cols' },
               number('commission_percent', 'Your commission, in %', 'Taken from every order.', { step: '0.01', min: 0, max: 50 }),
