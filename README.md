@@ -202,7 +202,7 @@ that folder to any web host. The Privacy and Terms pages are made from the app's
 - Phone numbers are not checked by text message, so someone could sign up with a number that isn't theirs. This needs a paid SMS account.
 - Fill in your phone number, WhatsApp and email under Rules, and set up the email for forgotten passwords.
 - The Terms and Privacy pages (`src/app/terms.tsx` and `src/app/privacy.tsx`) are a first draft. Have a lawyer in Ghana check them, and ask the Data Protection Commission about registering.
-- Your own Android app: `npx eas-cli init` once, then `npx eas-cli env:push preview --path .env.local`, then `npx eas-cli build -p android --profile preview`. That makes an app file you can install on Android phones (see `eas.json`). The map needs no key.
+- Your own Android app: `npx eas-cli init` once, then `npx eas-cli env:push preview --path .env.local`, then `npx eas-cli build -p android --profile preview`. That makes an app file you can install on Android phones (see `eas.json`). For Google Maps in it, add a key first (see "Maps and routes"). Without one, it shows the free map.
 - Push alerts need an Expo project (`npx eas-cli init`), Firebase for Android and an Apple Developer account for iPhone. In Expo Go, screens update live but there are no alerts when the app is closed.
 - Ask the Postal and Courier Services Regulatory Commission whether your laundries' riders need a courier licence.
 - Riders share their location only while the app is open and the phone is unlocked. The app keeps the screen on during a trip. Sharing with the phone locked needs your own Android build.
@@ -215,6 +215,8 @@ While a rider is on the way to a customer:
 - The customer sees the rider move, the road left and the minutes. They get an alert when the rider is about 3 minutes away.
 - The customer can turn on "Share my location". The rider then sees them on the map, during that trip and within 1 km of the pickup place.
 - The laundry sees all its riders who are out.
+- The rider taps "Start ride" and the map rides along: close up, turned the way they go, with the road, distance and minutes
+  left. It goes on from the pickup to the laundry. After the last delivery, "Ride back" leads to the laundry the same way.
 - Both only work while the app is open on the phone that is sharing. A rider who opens Google Maps for directions stops sharing until they come back.
 
 Routes and riding times are worked out on the phone, from a copy of the roads around Legon in `src/lib/roads-data.json`.
@@ -222,9 +224,19 @@ This is free and needs no account. The times are estimates and don't know about 
 dashed straight line. When roads change, run `npm run roads`; they cover the University of Ghana, UPSA and GIMPA. For a campus further away, change `AREA` in `scripts/roads.mjs` first, and add its halls on the admin website.
 The roads are © OpenStreetMap contributors (Open Database License), so keep that name on the maps.
 
-The map pictures come from [OpenFreeMap](https://openfreemap.org), which is free for businesses and needs no key, account or
+Android phones show Google Maps. iPhones show Apple Maps, or Google Maps in your own build with a Google key. Expo Go needs no key.
+For your own builds:
+
+1. In Google Cloud, turn on "Maps SDK for Android" (and "Maps SDK for iOS" for iPhones). Nothing else is needed.
+2. Make a key and limit it to that Maps SDK. Before you share the app, also limit it to the app id `com.laundryexpress.app` and the build's SHA-1 fingerprint. A copy from Google Play has another fingerprint, so add that one too.
+3. Put it in `.env.local` as `GOOGLE_MAPS_ANDROID_KEY` (and `GOOGLE_MAPS_IOS_KEY`). `app.config.js` gives it to the build. For Expo's build service, run `npx eas-cli env:push preview --path .env.local` too. Never put a key in the code.
+
+Google lists maps in phone apps without a "map ID" as free, with no limit. The app uses none, so keep it that way. Google doesn't
+allow an app to copy its spoken turn-by-turn directions, so those open in the Google Maps app.
+
+An Android build without a key, and the app in a web browser, show a free map instead. Its pictures come from [OpenFreeMap](https://openfreemap.org), which is free for businesses and needs no key, account or
 card. It comes with no guarantee. If it is down, pins and routes still show on a plain background, and the app keeps trying.
-The map is a small web page inside the app (`src/components/map-page.ts`). It uses MapLibre, which the app carries in
+The free map is a small web page inside the app (`src/components/map-page.ts`). It uses MapLibre, which the app carries in
 `src/lib/map-library.json`; `npm run map` downloads that again. Keep the credits in the corner of the map.
 
 ## For developers

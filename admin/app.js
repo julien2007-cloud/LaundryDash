@@ -348,7 +348,8 @@
             o.payments.length > 0 && card('Payments', table(o.payments, [['Status', payPill], ['Amount', (p) => cedi(p.amount), 'num'], ['', refund, 'num']], '')),
             o.rating && card('Rating', facts(['Laundry', `★ ${o.rating.laundry_stars}`], o.rating.rider_stars && ['Rider', `★ ${o.rating.rider_stars}`]), o.rating.comment && h('p', null, `“${o.rating.comment}”`)),
             o.problems.length > 0 && card('Reports', table(o.problems, [['About', (p) => link(`problems/${p.id}`, KIND[p.kind])], ['', (p) => (p.answered_at ? pill('done', 'Answered') : pill('pending', 'To answer'))]], '')),
-            card('Clothes', table(o.items, [['Item', (i) => i.name], ['Customer listed', (i) => i.ordered_quantity, 'num'], ['Rider counted', (i) => (o.count_sent_at ? i.quantity : '–'), 'num']], 'No items.')),
+            // Riders counted the clothes until 30 December 2026.
+            card('Clothes', table(o.items, [['Item', (i) => i.name], ['Customer listed', (i) => i.ordered_quantity, 'num'], ...(o.count_sent_at ? [['Rider counted', (i) => i.quantity, 'num']] : [])], 'No items.')),
             o.weighings.length > 0 && card('Scale photos', h('div', { class: 'photos' }, o.weighings.map((w) => photo('scale-photos', w.photo, `${kg(w.kg)}, ${when(w.at)}`))))),
           !['delivered', 'cancelled', 'no_rider'].includes(o.status) && card('Cancel this order', h('p', { class: 'muted' }, 'For an order that can’t go on. The customer, the rider and the laundry are told. If it was paid, you send the money back.'),
             h('label', null, 'Why? The customer and the laundry will see this', why), h('div', { class: 'actions' }, h('button', { class: 'button', onclick: stop }, 'Cancel the order'))),

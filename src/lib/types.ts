@@ -6,7 +6,7 @@ export type TripStatus = 'offering' | 'accepted' | 'collected' | 'done' | 'no_ri
 export type Channel = 'mobile_money' | 'bank_transfer';
 export type Point = { lat: number; lng: number };
 export type Place = Point & { name: string };
-export type Item = { item_id: number; category_id: number; name: string; quantity: number; ordered_quantity: number };
+export type Item = { item_id: number; category_id: number; name: string; quantity: number };
 export type ClothingItem = { id: number; category_id: number; name: string; estimated_kg: number };
 export type Category = { id: number; name: string; items: ClothingItem[] };
 
@@ -68,7 +68,7 @@ export type Order = {
   weight_limit_percent: number; estimated_kg: number; estimated_price: number;
   /** The range the student was shown. */
   estimated_low: number; estimated_high: number;
-  count_sent_at: string | null; count_confirmed_at: string | null; final_kg: number | null; final_price: number | null;
+  final_kg: number | null; final_price: number | null;
   paid_at: string | null; wash_started_at: string | null; wash_ends_at: string | null;
   /** What the customer wrote for the rider and the laundry. */
   note: string;
@@ -100,7 +100,7 @@ export type Offer = {
 export type Trip = {
   id: string; kind: 'pickup' | 'return'; status: 'accepted' | 'collected'; arrived_at: string | null;
   order_number: number; hostel: Place; room: string; student: string | null; student_phone: string | null; note: string;
-  items: Item[]; count_sent: boolean; count_confirmed: boolean;
+  items: Item[];
   /** Only on a return trip: when the order was collected from the student and dropped at the laundry. */
   picked_up_at?: string | null; dropped_at?: string | null;
 };

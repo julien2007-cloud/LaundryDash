@@ -31,7 +31,7 @@ export function planRoute<T extends RouteTrip>(home: Work<T>, here: Point | null
   return [...now, ...shop, ...waiting.map((t) => hall(t, false))];
 }
 
-/** Minutes a rider usually spends at a stop: counting clothes at a hall, or handing bags over at the laundry. */
+/** Minutes a rider usually spends at a stop: taking a bag at a hall, or handing bags over at the laundry. */
 const AT_STOP = 3;
 /** Minutes until the rider reaches each trip's hall, by trip, and until they are next at the laundry. Stops on the way count. */
 export function arrivals(home: Work<RouteTrip>, stops: Stop<RouteTrip>[], here: Point) {

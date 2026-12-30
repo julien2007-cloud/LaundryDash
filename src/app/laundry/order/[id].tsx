@@ -67,7 +67,7 @@ const Arrived = ({ o, onWeigh }: Props & { onWeigh: () => void }) => {
     <Card><Student o={o} /><ListRow left={<Square bg={color.tile}><Icon name="bike" /></Square>} title={`Brought by ${o.trip?.rider_name ?? 'your rider'}`} sub={o.trip?.done_at ? time(o.trip.done_at) : undefined} /></Card>
     <Note from={o.student?.name ?? 'the customer'} note={o.note} />
     <Card><Row label="Service" value={o.package_name} /><Row label="Estimated weight" value={kg(o.estimated_kg)} /></Card>
-    <H2>{`Counted at pickup, ${plural(itemCount(o.items), 'item')}`}</H2>
+    <H2>{`Listed by the customer, ${plural(itemCount(o.items), 'item')}`}</H2>
     <ItemList items={o.items} />
     <ReportRow order={o.id} />
   </Screen>

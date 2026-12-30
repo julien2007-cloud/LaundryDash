@@ -11,7 +11,7 @@ import { ReportRow } from '@/components/help-rows';
 import { Stars } from '@/components/stars';
 import { useAction, useToast } from '@/components/toast';
 import {
-  Back, Between, BigNumber, Button, Card, ChannelCards, ClothesTiles, ConfirmButton, Countdown, DoneScreen, Field, H1, H2, Icon, ItemList, Line,
+  Back, Between, BigNumber, Button, Card, ChannelCards, ClothesTiles, ConfirmButton, Countdown, DoneScreen, Field, H1, H2, Icon, Line,
   ListRow, Loading, MapScreen, Notice, P, Person, Pill, Row, Screen, Square, Steps, T, Toggle, TotalRow,
 } from '@/components/ui';
 import { useAuth, useProfile } from '@/lib/auth';
@@ -150,32 +150,13 @@ function Coming({ o, reload }: Props) {
   );
 }
 
-function HandOver({ o, reload }: Props) {
-  const { busy, run } = useAction();
+function HandOver({ o }: Props) {
   const rider = firstName(o.trip?.rider_name);
-  const answer = (p_agree: boolean) => run(p_agree ? 'yes' : 'no', async () => { await call('confirm_count', { p_order: o.id, p_agree }); await reload(); });
-  const changed = o.items.some((i) => i.quantity !== i.ordered_quantity);
-  const ask = o.count_sent_at && !o.count_confirmed_at;
   return (
-    <Screen back={home} title="Your rider is here"
-      footer={ask && <><Button title="Count is right, hand over" busy={busy === 'yes'} onPress={() => answer(true)} /><Button kind="soft" title="Count again" busy={busy === 'no'} onPress={() => answer(false)} /></>}>
+    <Screen back={home} title="Your rider is here">
       <BigNumber label={`Check that ${rider} has this number`} n={o.order_number} />
       <Rider o={o} sub="Your rider" />
-      {o.count_confirmed_at ? (
-        <Notice><T size={17} weight={700}>Count confirmed</T><T>Give your clothes to {rider}. The list is locked now.</T></Notice>
-      ) : ask ? (
-        <>
-          <H2>{`${rider} counted ${count(o)}`}</H2>
-          <ItemList items={o.items} showChanges />
-          <P>{changed ? `Your price range is now ${range(o.estimated_low, o.estimated_high)}, for about ${kg(o.estimated_kg)}. ` : ''}Neither of you can change the count after this. {o.laundry.name}’s weight is checked against it.</P>
-        </>
-      ) : (
-        <>
-          <H2>{`Count your ${count(o)} together`}</H2>
-          <ItemList items={o.items} />
-          <P>{`When ${rider} sends the count, you confirm it here.`}</P>
-        </>
-      )}
+      <Notice><T size={17} weight={700}>{`Give your bag to ${rider}`}</T><T>{`${o.laundry.name} weighs your clothes and sends you the price.`}</T></Notice>
     </Screen>
   );
 }

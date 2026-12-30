@@ -17,7 +17,7 @@ export default function Review() {
   if (!draft.choice || !draft.total) return <Redirect href="/student" />;
   const { laundry: l, service } = draft.choice;
   const blocked = settings?.require_verified_student && profile.verification?.status !== 'approved';
-  const items = draft.items.filter((i) => draft.counts[i.id]).map((i) => ({ item_id: i.id, category_id: i.category_id, name: i.name, quantity: draft.counts[i.id], ordered_quantity: 0 }));
+  const items = draft.items.filter((i) => draft.counts[i.id]).map((i) => ({ item_id: i.id, category_id: i.category_id, name: i.name, quantity: draft.counts[i.id] }));
 
   const send = () => run('send', async () => {
     const id = await call<string>('place_order', { p_laundry: l.id, p_items: toItems(draft.counts), p_price_per_kg: service.price_per_kg, p_transport_fee: l.transport_fee, p_package: service.id, p_note: note.trim() });

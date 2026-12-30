@@ -189,6 +189,12 @@ export function MapScreen({ map, over, children }: { map: ReactNode; over?: Reac
     </View>
   );
 }
+/** OpenStreetMap asks for its name wherever its roads are shown. */
+export function RoadCredit() {
+  const color = useColor();
+  // Above the panel, which covers the bottom 24 of the map, and to the right of Google's own name.
+  return <View pointerEvents="none" style={{ position: 'absolute', right: 10, bottom: 32, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: color.sheet }}><T size={11} tone={color.muted}>Route © OpenStreetMap</T></View>;
+}
 export function Sheet({ children }: { children: ReactNode }) {
   const color = useColor();
   const inset = useSafeAreaInsets();
@@ -435,13 +441,12 @@ export function Note({ from, note }: { from?: string | null; note?: string }) {
   const color = useColor();
   return note ? <Card bg={color.peach} style={{ borderRadius: 20, padding: 16, gap: 2 }}><T size={15} weight={600}>{from ? `Note from ${firstName(from)}` : 'Your note'}</T><T>{note}</T></Card> : null;
 }
-/** Each item with its count. Shows what changed if the rider corrected the student's list. */
-export function ItemList({ items, showChanges }: { items: Item[]; showChanges?: boolean }) {
+/** Each item with its number. */
+export function ItemList({ items }: { items: Item[] }) {
   return (
     <Card style={{ paddingVertical: 16, gap: 8 }}>
-      {items.filter((i) => i.quantity > 0 || showChanges).map((i) => (
-        <Row key={i.item_id} label={i.name}
-          value={showChanges && i.quantity !== i.ordered_quantity ? `${i.quantity} (you listed ${i.ordered_quantity})` : String(i.quantity)} />
+      {items.filter((i) => i.quantity > 0).map((i) => (
+        <Row key={i.item_id} label={i.name} value={String(i.quantity)} />
       ))}
     </Card>
   );

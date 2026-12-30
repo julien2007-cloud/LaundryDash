@@ -218,3 +218,26 @@ export function alongRoads(places: Point[], vehicle?: Vehicle | null) {
 }
 /** Riding time through every place in order. */
 export const tripMinutes = (places: Point[], vehicle?: Vehicle | null) => places.slice(1).reduce((n, p, i) => n + exact(places[i], p, vehicle), 0);
+
+/** How long a line is, in metres. */
+export const lineMetres = (points: Point[]) => points.slice(1).reduce((n, p, i) => n + metres(points[i], p), 0);
+
+/** How far along the road to look for which way it goes, and how far ahead of the rider the map looks. */
+const LOOK_M = 40;
+const AHEAD_M = 80;
+/** Where a map that rides along looks: a little ahead of the first point, turned the way the line goes. Too close to the end, it doesn't turn. */
+export function lookAhead(line: Point[]): { center: Point; heading: number | null } {
+  const [here] = line;
+  let left = LOOK_M;
+  let to = here;
+  for (let i = 1; i < line.length && left > 0; i++) {
+    const length = metres(line[i - 1], line[i]);
+    const share = length > left ? left / length : 1;
+    to = { lat: line[i - 1].lat + (line[i].lat - line[i - 1].lat) * share, lng: line[i - 1].lng + (line[i].lng - line[i - 1].lng) * share };
+    left -= length;
+  }
+  if (metres(here, to) < 12) return { center: here, heading: null };
+  const heading = (Math.atan2(to.lng - here.lng, (to.lat - here.lat) * 0.9933) * 180 / Math.PI + 360) % 360;
+  const share = AHEAD_M / metres(here, to);
+  return { center: { lat: here.lat + (to.lat - here.lat) * share, lng: here.lng + (to.lng - here.lng) * share }, heading };
+}

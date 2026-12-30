@@ -3,8 +3,8 @@ import library from '@/lib/map-library.json';
 /** One pin, ready to draw. `svg` is ours. `label` can be typed by anyone, so the page only ever shows it as text. */
 export type PagePin = { id: string; lat: number; lng: number; label: string; named: boolean; svg: string; bg: string; top: number };
 export type PageData = { dark: boolean; color: { ground: string; ink: string; muted: string; sheet: string; ring: string }; pins: PagePin[]; line: [number, number][]; dashed: boolean };
-/** What the app can ask the page to do. `fit` shows all these [lng, lat] points. */
-export type PageCalls = { draw: [data: PageData]; fit: [points: [number, number][]] };
+/** What the app can ask the page to do. `fit` shows all these [lng, lat] points. `follow` looks closely at one, turned to `heading`. */
+export type PageCalls = { draw: [data: PageData]; fit: [points: [number, number][]]; follow: [center: [number, number], heading: number | null] };
 export type PageMessage = 'ready' | 'moved' | 'broken';
 
 /**
@@ -131,11 +131,16 @@ function fit(points, animate = Boolean(shown)) {
   if (!map || !points.length) return;
   shown = points;
   const duration = animate ? 500 : 0;
-  if (points.length === 1) { map.easeTo({ center: points[0], zoom: 15, duration }); return; }
+  if (points.length === 1) { map.easeTo({ center: points[0], zoom: 15, bearing: 0, duration }); return; }
   const box = points.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(points[0], points[0]));
   // Room for the back button above, and for a pin's name, the credits and the panel below. On a short screen, less above.
   const top = Math.max(30, Math.min(130, map.getContainer().clientHeight - 200));
   map.fitBounds(box, { padding: { top, right: 60, bottom: 95, left: 60 }, maxZoom: 17, duration });
+}
+function follow(center, heading) {
+  if (!map) return;
+  shown = null;
+  map.easeTo({ center, zoom: 16, duration: GLIDE_MS, easing: (t) => t, ...(heading !== null && { bearing: heading }) });
 }
 send(window.maplibregl ? 'ready' : 'broken');
 </script></body></html>`;

@@ -101,6 +101,8 @@ export function estimateKg(counts: Counts, items: ClothingItem[]) {
 export const toItems = (counts: Counts) =>
   Object.entries(counts).filter(([, n]) => n > 0).map(([id, quantity]) => ({ item_id: Number(id), quantity }));
 
+/** "350 m" or "1.2 km". */
+export const distance = (metres: number) => (metres < 995 ? `${Math.max(10, Math.round(metres / 10) * 10)} m` : `${(metres / 1000).toFixed(1)} km`);
 export function distanceKm(a: Point, b: Point) {
   const rad = Math.PI / 180;
   const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);

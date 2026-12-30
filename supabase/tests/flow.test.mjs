@@ -41,8 +41,6 @@ const toLaundry = async () => {
   const o = await order(u.maya);
   await answer(u.daniel);
   const t = (await get(u.maya, o)).trip.id;
-  await rpc(u.daniel, 'submit_count', { p_trip: t, p_items: ITEMS });
-  await rpc(u.maya, 'confirm_count', { p_order: o, p_agree: true });
   await step(u.daniel, t, 'collected');
   await step(u.daniel, t, 'done');
   return o;
@@ -92,20 +90,8 @@ test('full order, start to finish', async () => {
   assert.equal((await rpc(u.fold, 'laundry_map')).riders[0].minutes, 14);
 
   await step(u.daniel, trip.id, 'arrived');
-  await fails(step(u.daniel, trip.id, 'collected'), /confirm the count/);
-  await fails(rpc(u.maya, 'confirm_count', { p_order: o, p_agree: true }), /no count/);
-  await rpc(u.daniel, 'submit_count', { p_trip: trip.id, p_items: [{ item_id: 11, quantity: 9 }] });
-  await rpc(u.maya, 'confirm_count', { p_order: o, p_agree: false });
-  await fails(step(u.daniel, trip.id, 'collected'), /confirm the count/);
-  // The rider finds 5 T-shirts, not 4, and no towel.
-  const found = [{ item_id: 1, quantity: 5 }, { item_id: 11, quantity: 2 }, { item_id: 20, quantity: 3 }];
-  await rpc(u.daniel, 'submit_count', { p_trip: trip.id, p_items: found });
-  await rpc(u.maya, 'confirm_count', { p_order: o, p_agree: true });
-  await fails(rpc(u.daniel, 'submit_count', { p_trip: trip.id, p_items: ITEMS }), /already confirmed/);
-  v = await get(u.maya, o);
-  assert.equal(Number(v.estimated_kg), 2.58);
-  assert.deepEqual([v.estimated_low, v.estimated_high], [4200, 5500]); // follows the corrected count
-  assert.deepEqual(v.items.map((x) => [x.name, x.ordered_quantity, x.quantity]), [['T-shirt', 4, 5], ['Jeans', 2, 2], ['Pair of socks', 3, 3], ['Bath towel', 1, 0]]);
+  // Nobody counts the clothes: the rider takes the bag, and the list stays as the customer made it.
+  await fails(rpc(u.daniel, 'submit_count', { p_trip: trip.id, p_items: ITEMS }), /submit_count/);
   await step(u.daniel, trip.id, 'collected');
   assert.equal((await place(u.maya)).data.length, 0); // not followed to the laundry
   await fails(rpc(u.maya, 'cancel_order', { p_order: o }), /too late/);
@@ -518,19 +504,16 @@ test('a laundry gives a trip to another rider, until the clothes are collected',
   await online(['daniel']);
   const o = await order(u.maya); await answer(u.daniel);
   let t = (await get(u.maya, o)).trip.id;
-  await rpc(u.daniel, 'submit_count', { p_trip: t, p_items: ITEMS });
   await fails(rpc(u.fold, 'move_trip', { p_trip: t }), /None of your other riders/);
   assert.equal((await get(u.maya, o)).status, 'placed'); // nothing changed
   await online(['daniel', 'esi']);
   await fails(rpc(u.wash, 'move_trip', { p_trip: t }), /not found/);
   await rpc(u.fold, 'move_trip', { p_trip: t });
   const v = await get(u.maya, o);
-  assert.deepEqual([v.status, v.count_sent_at, v.asked_riders], ['requested', null, 1]);
+  assert.deepEqual([v.status, v.asked_riders], ['requested', 1]);
   assert.equal(await offer(u.daniel), undefined); // not offered back to the same rider
   assert.equal(await answer(u.esi), 'accepted');
   t = (await get(u.maya, o)).trip.id;
-  await rpc(u.esi, 'submit_count', { p_trip: t, p_items: ITEMS });
-  await rpc(u.maya, 'confirm_count', { p_order: o, p_agree: true });
   await step(u.esi, t, 'collected');
   await fails(rpc(u.fold, 'move_trip', { p_trip: t }), /must finish/);
   await step(u.esi, t, 'done');

@@ -4,6 +4,8 @@ import { call } from './supabase';
 import type { Point } from './types';
 
 const SEND_EVERY_MS = 5000;
+/** The map on this phone moves more often than the place is sent. */
+const LOOK_EVERY_MS = 2000;
 /** Someone who stands still gives no new positions, so the last one is sent again before the other person's map drops them. */
 const STILL_HERE_MS = 30000;
 const TOO_OLD_MS = 300000;
@@ -36,7 +38,7 @@ function usePhonePlace(active: boolean, share: boolean, send: (at: Point) => voi
       setDenied(!granted);
       if (!granted) return;
       const s = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.High, timeInterval: SEND_EVERY_MS, distanceInterval: 5 },
+        { accuracy: Location.Accuracy.High, timeInterval: LOOK_EVERY_MS, distanceInterval: 5 },
         ({ coords }) => {
           if (stopped) return;
           const point = { lat: coords.latitude, lng: coords.longitude };
