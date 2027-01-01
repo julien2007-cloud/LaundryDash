@@ -24,15 +24,22 @@
     "plugins": [
       "expo-router",
       ["expo-splash-screen", { "backgroundColor": "#FFFFFF", "image": "./assets/images/splash-icon.png", "imageWidth": 220 }],
-      ["expo-location", { "locationWhenInUsePermission": "Laundry Express uses your location to show people when their rider will arrive, and to place a laundry or your address on the map." }],
+      ["expo-location", {
+        "locationWhenInUsePermission": "Laundry Express uses your location to show the way to riders, to show people when their rider will arrive, to let your rider find you, and to place a laundry or your address on the map.",
+        "locationAlwaysAndWhenInUsePermission": "Laundry Express uses your location to show the way to riders, to show people when their rider will arrive, to let your rider find you, and to place a laundry or your address on the map.",
+        "locationAlwaysPermission": "Laundry Express uses your location to show the way to riders, to show people when their rider will arrive, to let your rider find you, and to place a laundry or your address on the map.",
+        "locationFullAccuracyPermission": "Your exact place lets riders find the right building and get the right turns.",
+        "motionUsagePermission": false
+      }],
       ["expo-image-picker", {
-        "cameraPermission": "Laundry Express uses the camera for IDs and documents, and for photos of the scale or the laundry building.",
-        "photosPermission": "Laundry Express lets you choose photos of your laundry building.",
+        "cameraPermission": "Laundry Express uses the camera for IDs and documents, and for photos of the scale, the laundry building or a problem.",
+        "photosPermission": "Laundry Express lets you choose photos of your laundry building or of a problem.",
         "microphonePermission": false
       }],
       "expo-document-picker",
       ["expo-notifications", { "icon": "./assets/images/android-notification-icon.png", "color": "#FF5A1F" }],
-      "expo-web-browser"
+      "expo-web-browser",
+      "./plugins/with-android-keep-rules"
     ],
     "experiments": { "typedRoutes": true, "reactCompiler": true }
   }

@@ -1,3 +1,13 @@
+import type { Vehicle } from '@/lib/types';
+
+/** Riders on the map, seen from above and facing up. The white edge keeps them clear of the road. */
+export const VEHICLES_FROM_ABOVE: Record<Vehicle, string> = {
+  motorbike: '<ellipse cx="30" cy="32" rx="15" ry="25" fill="#141416" opacity=".14"/><path d="M27 6Q30 3 33 6V16H27ZM27 44H33V53Q30 56 27 53Z" fill="#141416" stroke="#fff" stroke-width="3" paint-order="stroke"/><path d="M17 17Q30 11 43 17" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M17 17Q30 11 43 17" fill="none" stroke="#141416" stroke-width="3.5" stroke-linecap="round"/><path d="M25 13Q30 10 35 13L37 34H23Z" fill="#FF5A1F" stroke="#fff" stroke-width="2"/><path d="M20 28Q30 20 40 28L38 36H22Z" fill="#3A3B41"/><circle cx="30" cy="27" r="7.5" fill="#FFFFFF" stroke="#141416" stroke-width="2"/><path d="M24.5 24Q30 18.5 35.5 24" fill="none" stroke="#141416" stroke-width="3" stroke-linecap="round"/><rect x="20" y="36" width="20" height="15" rx="3.5" fill="#FF5A1F" stroke="#fff" stroke-width="2"/><path d="M20 43.5H40" stroke="#C93F0C" stroke-width="2"/>',
+  car: '<rect x="15" y="7" width="30" height="49" rx="12" fill="#141416" opacity=".14"/><path d="M12 24H17M43 24H48" stroke="#141416" stroke-width="4" stroke-linecap="round"/><rect x="16" y="4" width="28" height="50" rx="11" fill="#FF5A1F" stroke="#fff" stroke-width="2.5"/><path d="M20 21Q30 14 40 21L37.500 28H22.500Z" fill="#141416"/><path d="M22.500 41H37.500L39.500 47Q30 50 20.500 47Z" fill="#141416"/><path d="M22.500 29.500H37.500V39.500H22.500Z" fill="#FF7A47"/><path d="M20 9.500L24 7.500M40 9.500L36 7.500" stroke="#FFEDE5" stroke-width="2.500" stroke-linecap="round"/>',
+  bicycle: '<ellipse cx="30" cy="32" rx="12" ry="24" fill="#141416" opacity=".14"/><path d="M30 6V18M30 40V54" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M30 6V54" stroke="#141416" stroke-width="3.500" stroke-linecap="round"/><path d="M19 18Q30 13 41 18" fill="none" stroke="#fff" stroke-width="6.500" stroke-linecap="round"/><path d="M19 18Q30 13 41 18" fill="none" stroke="#141416" stroke-width="3" stroke-linecap="round"/><path d="M20 30Q30 21 40 30L37 39H23Z" fill="#FF5A1F" stroke="#fff" stroke-width="2"/><circle cx="30" cy="28" r="7" fill="#FFFFFF" stroke="#141416" stroke-width="2"/>',
+  foot: '<path d="M30 3L40 17H20Z" fill="#FF5A1F" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="30" cy="31" r="17" fill="#FF5A1F" stroke="#fff" stroke-width="3"/><circle cx="30" cy="31" r="7" fill="#141416"/>',
+};
+
 // Generated from the Modern white design source. Order matches clothing_categories ids 1 to 10.
 export const CLOTHES = [
   "<path d=\"M20 8L31 4Q40 13 49 4L60 8L77 25L65 37L59 31V75H21V31L15 37L3 25Z\" fill=\"#FF5A1F\"/><path d=\"M49 12L60 8L77 25L65 37L59 31V75H49Z\" fill=\"#E0440C\"/>",
@@ -52,5 +62,15 @@ export const ICONS = {
   "cycle": "<circle cx=\"6\" cy=\"16\" r=\"3.500\"/><circle cx=\"18\" cy=\"16\" r=\"3.500\"/><path d=\"M6 16l3.500-7H15l3 7M9.500 9l3 7H6M12.500 16L15 9l-.8-2.500H17M8 8.500h3\"/>",
   "walk": "<circle cx=\"13\" cy=\"4.500\" r=\"1.800\"/><path d=\"M9 21l2.500-6 3 2.500V21M11.500 15l1-6-3.500 2v3M12.500 9l2.500 3 3 .5\"/>",
   "bike": "<circle cx=\"6\" cy=\"16\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/><path d=\"M6 16l3-6h5l4 6M14 10l-1.500-4H16M7 10h4\"/>",
+  "left": "<path d=\"M18 20v-6a4 4 0 0 0-4-4H5M10 5l-5 5 5 5\"/>",
+  "right": "<path d=\"M6 20v-6a4 4 0 0 1 4-4h9M14 5l5 5-5 5\"/>",
+  "up": "<path d=\"M12 21V4M5.500 10.500L12 4l6.500 6.500\"/>",
+  "keepLeft": "<path d=\"M14 21v-6L7 6M6 12V5h7\"/>",
+  "keepRight": "<path d=\"M10 21v-6l7-9M18 12V5h-7\"/>",
+  "round": "<circle cx=\"12\" cy=\"11\" r=\"4.500\"/><path d=\"M12 21.500v-6M16 8l4-4M15.500 3.500H20.500V8.500\"/>",
+  "uturn": "<path d=\"M17 20V9.500a4.500 4.500 0 0 0-9 0V16M4 12l4 4 4-4\"/>",
+  "sound": "<path d=\"M4 9.500h3.500L12 5.500v13l-4.500-4H4zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11\"/>",
+  "soundOff": "<path d=\"M4 9.500h3.500L12 5.500v13l-4.500-4H4zM16 9.500l5 5M21 9.500l-5 5\"/>",
+  "whole": "<path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\"/>",
   "wash": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"3\"/><circle cx=\"12\" cy=\"13.500\" r=\"4.500\"/><path d=\"M8 6.500h.1M11 6.500h.1\"/>"
 } as const;

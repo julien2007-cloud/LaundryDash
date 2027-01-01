@@ -202,7 +202,7 @@ that folder to any web host. The Privacy and Terms pages are made from the app's
 - Phone numbers are not checked by text message, so someone could sign up with a number that isn't theirs. This needs a paid SMS account.
 - Fill in your phone number, WhatsApp and email under Rules, and set up the email for forgotten passwords.
 - The Terms and Privacy pages (`src/app/terms.tsx` and `src/app/privacy.tsx`) are a first draft. Have a lawyer in Ghana check them, and ask the Data Protection Commission about registering.
-- Your own Android app: `npx eas-cli init` once, then `npx eas-cli env:push preview --path .env.local`, then `npx eas-cli build -p android --profile preview`. That makes an app file you can install on Android phones (see `eas.json`). For Google Maps in it, add a key first (see "Maps and routes"). Without one, it shows the free map.
+- Your own Android app: `npx eas-cli init` once, then `npx eas-cli env:push preview --path .env.local`, then `npx eas-cli build -p android --profile preview`. That makes an app file you can install on Android phones (see `eas.json`). For Google Maps in it, add a key first (see "Maps and routes"). Without one, it shows no map.
 - Push alerts need an Expo project (`npx eas-cli init`), Firebase for Android and an Apple Developer account for iPhone. In Expo Go, screens update live but there are no alerts when the app is closed.
 - Ask the Postal and Courier Services Regulatory Commission whether your laundries' riders need a courier licence.
 - Riders share their location only while the app is open and the phone is unlocked. The app keeps the screen on during a trip. Sharing with the phone locked needs your own Android build.
@@ -217,27 +217,59 @@ While a rider is on the way to a customer:
 - The laundry sees all its riders who are out.
 - The rider taps "Start ride" and the map rides along: close up, turned the way they go, with the road, distance and minutes
   left. It goes on from the pickup to the laundry. After the last delivery, "Ride back" leads to the laundry the same way.
-- Both only work while the app is open on the phone that is sharing. A rider who opens Google Maps for directions stops sharing until they come back.
+- The rider gets the next turn at the top of the map, with its street and distance, and hears it. They never have to leave the app. The voice is the phone's own, and is free.
+- Both only work while the app is open on the phone that is sharing.
 
-Routes and riding times are worked out on the phone, from a copy of the roads around Legon in `src/lib/roads-data.json`.
-This is free and needs no account. The times are estimates and don't know about traffic. Outside that area the app draws a
-dashed straight line. When roads change, run `npm run roads`; they cover the University of Ghana, UPSA and GIMPA. For a campus further away, change `AREA` in `scripts/roads.mjs` first, and add its halls on the admin website.
-The roads are © OpenStreetMap contributors (Open Database License), so keep that name on the maps.
+**Routes and riding times come from Google**, with live traffic. The app picks the shortest way, unless it takes over a third longer
+than the quickest. The app asks the server function `route`, which asks Google, so the key is never in the app. To turn it on:
+
+1. In Google Cloud, turn on billing for the project, and turn on "Routes API".
+2. Make a new key. Limit it to "Routes API", with no app restriction, because our server uses it and not a phone.
+3. In Supabase, open Edge Functions, then Secrets, and add it as `GOOGLE_ROUTES_KEY`. Never put it in the code or in `.env.local`.
+4. Run `npx supabase db push --remote` and `npx supabase functions deploy route --use-api --no-verify-jwt`.
+5. In Google Cloud, under "Routes API", "Quotas", limit the requests a day to 150 as well.
+
+Google gives 5,000 of these a month for free, then asks $10 for 1,000. `use_route` in the database stops at 150 a day, and 60 a day for
+one person, which is at most 4,650 a month. To allow more, change it there and in Google Cloud. Motorbikes get a car's roads,
+because Google's own motorbike routes are free only 1,000 times a month.
+
+**Without Google** (no key, no internet, or today's are used up) the phone works the way out itself, from a copy of the roads of Accra,
+from Kasoa to Tema, in `src/lib/roads-data.json`. Those times don't know about traffic. Outside that area the app draws a dotted
+straight line. When roads change, run `npm run roads`. For a campus in another city, change `AREA` in `scripts/roads.mjs` first, and
+add its halls on the admin website. These roads are © OpenStreetMap contributors (Open Database License), so that name shows on the
+map while they are used, and only then. An iPhone with Apple Maps always uses them, because Google allows its routes only on its own map.
 
 Android phones show Google Maps. iPhones show Apple Maps, or Google Maps in your own build with a Google key. Expo Go needs no key.
 For your own builds:
 
-1. In Google Cloud, turn on "Maps SDK for Android" (and "Maps SDK for iOS" for iPhones). Nothing else is needed.
+1. In Google Cloud, turn on "Maps SDK for Android" (and "Maps SDK for iOS" for iPhones). The routes need a second key, see above.
 2. Make a key and limit it to that Maps SDK. Before you share the app, also limit it to the app id `com.laundryexpress.app` and the build's SHA-1 fingerprint. A copy from Google Play has another fingerprint, so add that one too.
 3. Put it in `.env.local` as `GOOGLE_MAPS_ANDROID_KEY` (and `GOOGLE_MAPS_IOS_KEY`). `app.config.js` gives it to the build. For Expo's build service, run `npx eas-cli env:push preview --path .env.local` too. Never put a key in the code.
 
-Google lists maps in phone apps without a "map ID" as free, with no limit. The app uses none, so keep it that way. Google doesn't
-allow an app to copy its spoken turn-by-turn directions, so those open in the Google Maps app.
+Google lists maps in phone apps without a "map ID" as free, with no limit. The app uses none, so keep it that way.
 
-An Android build without a key, and the app in a web browser, show a free map instead. Its pictures come from [OpenFreeMap](https://openfreemap.org), which is free for businesses and needs no key, account or
-card. It comes with no guarantee. If it is down, pins and routes still show on a plain background, and the app keeps trying.
-The free map is a small web page inside the app (`src/components/map-page.ts`). It uses MapLibre, which the app carries in
-`src/lib/map-library.json`; `npm run map` downloads that again. Keep the credits in the corner of the map.
+**In a browser** (`npx expo start`, then `w`), Google needs a second key, because a phone key doesn't work there. This is only for testing on a PC:
+
+1. In Google Cloud, turn on "Maps JavaScript API".
+2. Make another key. Limit it to that API and to the website `http://localhost:8081/*`.
+3. Put it in `.env.local` as `EXPO_PUBLIC_GOOGLE_MAPS_WEB_KEY` and start the app again with `npx expo start -c`.
+
+This one is not unlimited: Google gives 10,000 free map loads a month and wants billing turned on. Without billing, the map is
+dark with "For development purposes only" over it. Without a key, the app in a browser says so where the map would be.
+
+An Android build without a key shows no map.
+
+## iPhone
+
+The same code runs on iPhones. To try it for free, use Expo Go: the iPhone shows Apple Maps there, with our own roads and turns.
+
+For Google Maps and Google's routes on an iPhone you need your own build:
+
+1. Turn on "Maps SDK for iOS" in Google Cloud. Make a key, and limit it to that SDK and to the iOS app id `com.laundryexpress.app`.
+2. Put it in `.env.local` as `GOOGLE_MAPS_IOS_KEY`, then run `npx eas-cli env:push preview --path .env.local`.
+3. Run `npx eas-cli build -p ios --profile preview`. This needs a paid Apple Developer account. Expo builds it online, so a Windows PC is fine.
+
+Check these on a real iPhone: the voice with the silent switch on, choosing a photo from the gallery, coming back from Paystack, and the map during a ride.
 
 ## For developers
 

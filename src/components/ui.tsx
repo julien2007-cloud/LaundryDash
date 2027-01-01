@@ -189,11 +189,16 @@ export function MapScreen({ map, over, children }: { map: ReactNode; over?: Reac
     </View>
   );
 }
-/** OpenStreetMap asks for its name wherever its roads are shown. */
-export function RoadCredit() {
+/** Shown where the map would be, when there is none. */
+export function NoMap({ children }: { children: string }) {
+  const color = useColor();
+  return <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: color.ground }]}><T center tone={color.muted}>{children}</T></View>;
+}
+/** OpenStreetMap asks for its name wherever a way comes from its roads. Google's ways don't show this. */
+export function RoadCredit({ bottom = 32 }: { bottom?: number }) {
   const color = useColor();
   // Above the panel, which covers the bottom 24 of the map, and to the right of Google's own name.
-  return <View pointerEvents="none" style={{ position: 'absolute', right: 10, bottom: 32, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: color.sheet }}><T size={11} tone={color.muted}>Route © OpenStreetMap</T></View>;
+  return <View pointerEvents="none" style={{ position: 'absolute', right: 10, bottom, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: color.sheet }}><T size={11} tone={color.muted}>Route © OpenStreetMap</T></View>;
 }
 export function Sheet({ children }: { children: ReactNode }) {
   const color = useColor();

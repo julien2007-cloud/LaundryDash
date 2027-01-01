@@ -1,23 +1,34 @@
-// npm run roads   downloads the roads around the University of Ghana, UPSA and GIMPA again and writes src/lib/roads-data.json.
-// Run it when roads change, or change AREA when Laundry Express starts on another campus. It needs no account.
+// npm run roads   downloads the roads of Accra again, with their names, and writes src/lib/roads-data.json.
+// Run it when roads change, or change AREA when Laundry Express starts in another city. It needs no account.
 // Roads © OpenStreetMap contributors, under the Open Database License. The app says so on its maps.
+import { Buffer } from 'node:buffer';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const AREA = { south: 5.612, west: -0.222, north: 5.688, east: -0.145 };
+// From Kasoa to Tema, and from the sea to Aburi. A rider can start from home and still get a real route.
+const AREA = { south: 5.52, west: -0.38, north: 5.80, east: 0.04 };
 // Usual speeds in km/h, with junctions and bumps counted in. The app lowers them for a bicycle or on foot.
 const SPEED = { motorway: 45, trunk: 35, primary: 30, secondary: 28, tertiary: 24, unclassified: 20, residential: 18, living_street: 12, service: 15, track: 10 };
 const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'lib', 'roads-data.json');
 
+/** Asked for in two halves, because the whole city at once is too much for the free server. */
 async function download() {
   const kinds = Object.keys(SPEED).flatMap((k) => (/^(motorway|trunk|primary|secondary|tertiary)$/.test(k) ? [k, `${k}_link`] : [k])).join('|');
-  const data = `[out:json][timeout:60];way["highway"~"^(${kinds})$"](${AREA.south},${AREA.west},${AREA.north},${AREA.east});out body geom;`;
-  for (const host of ['overpass-api.de', 'overpass.kumi.systems']) {
-    const r = await fetch(`https://${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data }), headers: { 'User-Agent': 'road-map-builder/1.0' } }).catch(() => null);
-    if (r?.ok) return r.json();
+  const middle = (AREA.south + AREA.north) / 2;
+  const halves = [];
+  for (const [south, north] of [[AREA.south, middle], [middle, AREA.north]]) {
+    const data = `[out:json][timeout:120];way["highway"~"^(${kinds})$"](${south},${AREA.west},${north},${AREA.east});out body geom;`;
+    let half = null;
+    for (const host of ['overpass-api.de', 'overpass.private.coffee', 'overpass-api.de']) {
+      const r = await fetch(`https://${host}/api/interpreter`, { method: 'POST', body: new URLSearchParams({ data }), headers: { 'User-Agent': 'road-map-builder/1.0' } }).catch(() => null);
+      if (r?.ok) { half = await r.json(); break; }
+      await new Promise((ok) => setTimeout(ok, 5000));
+    }
+    if (!half) throw new Error('OpenStreetMap is busy. Wait a minute and run this again.');
+    halves.push(half);
   }
-  throw new Error('OpenStreetMap is busy. Wait a minute and run this again.');
+  return halves;
 }
 
 const metres = (a, b) => Math.hypot((a[0] - b[0]) * 1.1057, (a[1] - b[1]) * 1.1077); // 1e-5 degrees near the equator
@@ -35,8 +46,12 @@ function simplify(line) {
   return far <= 3 ? [a, b] : [...simplify(line.slice(0, at + 1)).slice(0, -1), ...simplify(line.slice(at))];
 }
 
-const source = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : await download();
-const ways = source.elements.filter((w) => w.type === 'way' && w.nodes.length > 1 && !['private', 'no'].includes(w.tags.motor_vehicle ?? w.tags.access) && !['parking_aisle', 'driveway'].includes(w.tags.service));
+// Files already downloaded can be given instead: node scripts/roads.mjs south.json north.json
+const files = process.argv.slice(2);
+const halves = files.length ? files.map((f) => JSON.parse(readFileSync(f, 'utf8'))) : await download();
+// A road across the middle is in both halves.
+const all = [...new Map(halves.flatMap((h) => h.elements).map((w) => [w.id, w])).values()];
+const ways = all.filter((w) => w.type === 'way' && w.nodes.length > 1 && !['private', 'no'].includes(w.tags.motor_vehicle ?? w.tags.access) && !['parking_aisle', 'driveway'].includes(w.tags.service));
 const uses = new Map(), place = new Map();
 for (const w of ways) w.nodes.forEach((n, i) => {
   uses.set(n, (uses.get(n) ?? 0) + (i === 0 || i === w.nodes.length - 1 ? 2 : 1));
@@ -54,7 +69,7 @@ for (const w of ways) {
     if (uses.get(w.nodes[i]) < 2) continue;
     const nodes = w.nodes.slice(start, i + 1);
     if (one < 0) nodes.reverse();
-    pieces.push({ from: nodes[0], to: nodes[nodes.length - 1], one: one ? 1 : 0, speed: SPEED[kind], line: nodes.map((n) => place.get(n)) });
+    pieces.push({ from: nodes[0], to: nodes[nodes.length - 1], one: one ? 1 : 0, round, name: w.tags.name ?? w.tags.ref ?? '', kind, line: nodes.map((n) => place.get(n)) });
     start = i;
   }
 }
@@ -77,16 +92,27 @@ for (const p of pieces) {
 }
 pieces = pieces.filter((p) => best.has(p.from) && best.has(p.to));
 
-const index = new Map();
-const id = (n) => index.get(n) ?? index.set(n, index.size).get(n);
-// Each road: from, to, one way, speed, metres, number of points, then its points. Points are in 1e-5 degrees, each as the step from the one before.
-const roads = [];
-let [lat, lng] = [0, 0];
+const numbers = (list) => { const seen = new Map(list.map((x, i) => [x, i])); return (x) => seen.get(x) ?? seen.set(x, seen.size).get(x); };
+const id = numbers([]);
+const nameId = numbers(['']);
+const names = [''];
+const kinds = Object.keys(SPEED);
+// Small numbers take one byte and bigger ones more, so a whole city fits in the app. A minus sign is kept in the last bit.
+const bytes = [];
+const put = (n) => { for (; n > 127; n = Math.floor(n / 128)) bytes.push((n % 128) + 128); bytes.push(n); };
+const signed = (n) => put(n < 0 ? -n * 2 - 1 : n * 2);
+// Each road: its first junction, its other one, what it is, its name, how many points, then the points.
+// Junctions and points are steps from the one before. Points are in 1e-5 degrees.
+let [before, lat, lng, points] = [0, 0, 0, 0];
 for (const p of pieces) {
-  const length = p.line.slice(1).reduce((n, q, i) => n + metres(p.line[i], q), 0);
+  const [from, to, name] = [id(p.from), id(p.to), nameId(p.name)];
+  if (name === names.length) names.push(p.name);
   const line = simplify(p.line);
-  roads.push(id(p.from), id(p.to), p.one, p.speed, Math.round(length), line.length);
-  for (const [a, b] of line) { roads.push(a - lat, b - lng); [lat, lng] = [a, b]; }
+  signed(from - before); signed(to - from); before = from;
+  put(kinds.indexOf(p.kind) * 4 + p.one * 2 + (p.round ? 1 : 0)); put(name); put(line.length - 2);
+  for (const [a, b] of line) { signed(a - lat); signed(b - lng); [lat, lng] = [a, b]; }
+  points += line.length;
 }
-writeFileSync(out, `${JSON.stringify({ updated: source.osm3s.timestamp_osm_base.slice(0, 10), junctions: index.size, roads })}\n`);
-console.log(`${pieces.length} roads and ${index.size} junctions written, ${Math.round(JSON.stringify(roads).length / 1024)} KB`);
+const data = { updated: halves[0].osm3s.timestamp_osm_base.slice(0, 10), junctions: id('count'), roads: pieces.length, points, speeds: Object.values(SPEED), names, data: Buffer.from(bytes).toString('base64') };
+writeFileSync(out, `${JSON.stringify(data)}\n`);
+console.log(`${pieces.length} roads, ${data.junctions} junctions, ${points} points and ${names.length} names written, ${Math.round(JSON.stringify(data).length / 1024)} KB`);

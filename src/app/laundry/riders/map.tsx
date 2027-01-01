@@ -6,11 +6,11 @@ import { Back, callPhone, H1, ListRow, Loading, MapScreen, P, RoundButton, Squar
 import { firstName, initials, plural } from '@/lib/format';
 import { useProfile } from '@/lib/auth';
 import { planRoute } from '@/lib/route';
-import { alongRoads } from '@/lib/roads';
 import { call } from '@/lib/supabase';
 import type { LaundryMap } from '@/lib/types';
 import { useLive, useNow } from '@/lib/use-live';
 import { onTrips } from '@/lib/use-riders';
+import { useWay } from '@/lib/use-way';
 import { useColor } from '@/lib/theme';
 
 /** The laundry's riders who are on a trip, and when each is due at the laundry. */
@@ -25,17 +25,18 @@ export default function RidersMap() {
     const t = setInterval(() => { if (AppState.currentState !== 'background') reload(); }, 6000);
     return () => clearInterval(t);
   }, [reload]);
-  if (!data) return <Loading error={error} onRetry={reload} />;
-  const { laundry, riders } = data;
+  const riders = data?.riders ?? [];
   const age = (at: string | null) => (at ? now - Date.parse(at) : Infinity);
   const seen = riders.filter((r) => r.place && age(r.updated_at) < 120000);
   const shown = seen.find((r) => r.id === picked) ?? seen[0];
-  const stops = shown ? planRoute({ laundry, trips: shown.trips, vehicle: shown.vehicle }, shown.place) : [];
-  const way = shown ? alongRoads([shown.place!, ...stops.map((s) => s.at), ...(stops.some((s) => s.atLaundry) ? [] : [laundry])], shown.vehicle) : null;
+  const laundry = data?.laundry;
+  const stops = shown && laundry ? planRoute({ laundry, trips: shown.trips, vehicle: shown.vehicle }, shown.place) : [];
+  const way = useWay(shown && laundry ? [shown.place!, ...stops.map((s) => s.at), ...(stops.some((s) => s.atLaundry) ? [] : [laundry])] : [], shown?.vehicle);
+  if (!laundry) return <Loading error={error} onRetry={reload} />;
   const markers: Marker[] = [
     { id: 'shop', kind: 'shop', label: laundry.name, lat: laundry.lat, lng: laundry.lng },
     ...stops.filter((s) => !s.atLaundry).map((s) => ({ id: s.key, kind: 'home' as const, label: s.name, lat: s.at.lat, lng: s.at.lng })),
-    ...seen.map((r) => ({ id: r.id, kind: 'rider' as const, label: firstName(r.name), named: true, ...r.place! })),
+    ...seen.map((r) => ({ id: r.id, kind: 'rider' as const, label: firstName(r.name), named: true, vehicle: r.vehicle, ...(r === shown ? way.start : r.place!) })),
   ];
   const when = (r: LaundryMap['riders'][number]) => {
     if (!r.updated_at) return 'Waiting for their place';
@@ -43,7 +44,7 @@ export default function RidersMap() {
     return r.minutes === null ? 'On the way' : r.minutes < 1 ? 'At the laundry now' : `Back in about ${r.minutes} min`;
   };
   return (
-    <MapScreen map={<CampusMap markers={markers} line={way?.points} dashed={way ? !way.known : false} />} over={<Back />}>
+    <MapScreen map={<CampusMap markers={markers} line={way.line} walks={way.walks} google={way.google} />} over={<Back />}>
       <H1 size={26}>{riders.length ? `${plural(riders.length, 'rider')} out now` : 'No riders are out'}</H1>
       {!riders.length && <P>A rider shows up here when they accept an order.</P>}
       <View style={{ gap: 4 }}>

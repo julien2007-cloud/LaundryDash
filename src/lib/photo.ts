@@ -24,7 +24,11 @@ export async function takePhoto(selfie = false): Promise<Photo | null> {
 
 /** Opens the phone's photos. Returns an empty list if the person closes it. */
 export async function choosePhotos(most: number): Promise<Photo[]> {
-  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.5, allowsMultipleSelection: most > 1, selectionLimit: most });
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'], quality: 0.5, allowsMultipleSelection: most > 1, selectionLimit: most,
+    // iPhones keep photos as HEIC, which we can't store or show everywhere. This asks for a JPG.
+    preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+  });
   return result.canceled ? [] : result.assets.slice(0, most).map(asPhoto);
 }
 

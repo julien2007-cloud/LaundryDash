@@ -1,26 +1,28 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, Vibration, View } from 'react-native';
+import { Platform, Pressable, Vibration, View } from 'react-native';
 import { CampusMap } from '@/components/campus-map';
 import type { Marker } from '@/components/map-types';
 import { HoldNotice, HomeButtons } from '@/components/help-rows';
 import { useAction, useToast } from '@/components/toast';
+import { NextTurn } from '@/components/turns';
 import {
   Between, BigNumber, Button, callPhone, Card, ClothesStrip, CodeInput, DoneScreen, H1, Icon, ListRow, Loading, Logo, MapScreen, Note, Notice, openChat, P, Person,
   Pill, Route, Row, Screen, Sheet, Square, T, Tick, Toggle,
 } from '@/components/ui';
 import { Parts } from './setup';
 import { useAuth, useProfile } from '@/lib/auth';
-import { distance, firstName, plural, showPhone, time } from '@/lib/format';
+import { distance, duration, firstName, plural, showPhone, time } from '@/lib/format';
 import { checkInvite, joinLaundry, type Invite } from '@/lib/join';
-import { alongRoads, lineMetres, rideMinutes } from '@/lib/roads';
+import { rideMinutes, type Way } from '@/lib/roads';
 import { arrivals, planRoute, taskAt, type Stop } from '@/lib/route';
 import { call, supabase } from '@/lib/supabase';
 import type { Offer, Point, RiderHome, Trip, UnreadChat, Vehicle } from '@/lib/types';
 import { useUnreadChats } from '@/lib/use-chats';
 import { useLive, useNow } from '@/lib/use-live';
-import { askForLocation, useRiderLocation } from '@/lib/use-rider-location';
+import { askForLocation, useRiderLocation, type Weak } from '@/lib/use-rider-location';
+import { useWay } from '@/lib/use-way';
 import { useColor } from '@/lib/theme';
 
 /** An order this rider did not get, and why. */
@@ -43,7 +45,7 @@ export default function Rider() {
   const [picked, setPicked] = useState<string | null>(null);
   /** After the last delivery, the rider can follow the map back to the laundry. No trip is on, so nobody else sees them. */
   const [goingBack, setGoingBack] = useState(false);
-  const { here, denied } = useRiderLocation(riding || goingBack || Boolean(offer), riding, (at) => (home ? arrivals(home, planRoute(home, at, picked), at) : {}));
+  const { here, denied, weak } = useRiderLocation(riding || goingBack || Boolean(offer), riding, (at) => (home ? arrivals(home, planRoute(home, at, picked), at) : {}));
   const expired = useCallback(() => { setMissed(null); reload(); }, [reload]);
   const navigation = useNavigation();
   useEffect(() => {
@@ -80,9 +82,9 @@ export default function Rider() {
           <TripsToday n={home.trips_today} />
         </DoneScreen>
       ) : riding ? (
-        <Riding home={home} here={here} picked={picked} setPicked={setPicked} denied={denied} reload={reload} onDelivered={(trip) => setFinished({ trip, at: new Date().toISOString() })} />
+        <Riding home={home} here={here} picked={picked} setPicked={setPicked} denied={denied} weak={weak} reload={reload} onDelivered={(trip) => setFinished({ trip, at: new Date().toISOString() })} />
       ) : goingBack ? (
-        <RideBack home={home} here={here} denied={denied} onDone={() => setGoingBack(false)} />
+        <RideBack home={home} here={here} denied={denied} weak={weak} onDone={() => setGoingBack(false)} />
       ) : missedCard && home.setup_done ? (
         <MapScreen map={<CampusMap markers={[shopMarker(home)]} />}>{missedCard}</MapScreen>
       ) : home.setup_done ? (
@@ -185,10 +187,10 @@ function Request({ offer: o, home, here, busy, onAnswer, onExpire }: RequestProp
   const back = o.kind === 'return';
   const other = home.trips[0];
   const place = o.place;
-  const ride = place && `${rideMinutes(place, home.laundry, home.vehicle)} min ride`;
+  const ride = place && `${minutesTo(place, home.laundry, home.vehicle)} ride`;
   // From the place the rider is already going to, or from where they are now.
   const firstHall = other?.kind === 'pickup' && other.status === 'accepted' ? other.hostel : null;
-  const away = !place ? '' : firstHall ? (firstHall.name === o.hostel ? 'same place' : `${rideMinutes(firstHall, place, home.vehicle)} min from ${firstHall.name}`) : here ? `${rideMinutes(here, place, home.vehicle)} min away` : '';
+  const away = !place ? '' : firstHall ? (firstHall.name === o.hostel ? 'same place' : `${minutesTo(firstHall, place, home.vehicle)} from ${firstHall.name}`) : here ? `${minutesTo(here, place, home.vehicle)} away` : '';
   const words = (...list: (string | null | undefined)[]) => list.filter(Boolean).join(', ') || undefined;
   const from = { title: o.hostel, sub: words(o.student, back ? ride : away) };
   const shop = { title: home.laundry.name, sub: back ? 'Clean clothes are ready' : other ? `Same laundry as order ${other.order_number}` : words('Your laundry', ride) };
@@ -207,33 +209,43 @@ function Request({ offer: o, home, here, busy, onAnswer, onExpire }: RequestProp
   );
 }
 
-const TRAVEL: Record<Vehicle, string> = { motorbike: 'two-wheeler', car: 'driving', bicycle: 'bicycling', foot: 'walking' };
-/** Opens spoken turn-by-turn directions in the phone's Google Maps. Google doesn't allow an app to copy those on its map. */
-const directions = (to: Point, by?: Vehicle | null) => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${to.lat},${to.lng}&travelmode=${TRAVEL[by ?? 'motorbike']}&dir_action=navigate`);
+/** Over a trip's map: the button that starts the ride, then the next turn. The panel is shorter while riding, to leave room for the map. */
+function RideTop({ to, way, following, onChange }: { to: string; way: Way; following: boolean; onChange: (on: boolean) => void }) {
+  const [loud, setLoud] = useState(true);
+  if (!following) return <Button title={`Start ride to ${to}`} onPress={() => onChange(true)} />;
+  return <NextTurn way={way} to={to} loud={loud} onLoud={setLoud} onWhole={() => onChange(false)} />;
+}
 
-/** The button over a trip's map. It starts a map that rides along, and goes back to the whole way. The panel is shorter while riding, to leave room for the map. */
-const RideButton = ({ to, following, onChange }: { to: string; following: boolean; onChange: (on: boolean) => void }) => following
-  ? <Button kind="soft" title="See the whole way" onPress={() => onChange(false)} />
-  : <Button title={`Start ride to ${to}`} onPress={() => onChange(true)} />;
+const minutesTo = (here: Point, to: Point, vehicle?: Vehicle | null) => duration(rideMinutes(here, to, vehicle));
+/** What is left of a `way` that starts at the rider. Nothing while Google works it out. */
+const timeLeft = (way: Way) => (way.minutes === null ? undefined : duration(Math.max(1, Math.round(way.minutes))));
+const Left = ({ way }: { way: Way }) => timeLeft(way) && <Pill>{`${timeLeft(way)}, ${distance(way.metres)}`}</Pill>;
 
-/** What is left of a `way` that starts at the rider. */
-const Left = ({ here, to, way, vehicle }: { here: Point; to: Point; way: Point[]; vehicle?: Vehicle | null }) => <Pill>{`${rideMinutes(here, to, vehicle)} min, ${distance(lineMetres(way))}`}</Pill>;
+/** Says why the map has no exact place for the rider. A wrong place would be worse than none. */
+function PlaceNote({ here, denied, weak }: { here: Point | null; denied: boolean; weak: Weak | null }) {
+  const color = useColor();
+  if (denied) return null;
+  if (weak === 'rough') return <T weight={600} tone={color.red}>Your phone only gives a rough place. Turn on Precise location for Laundry Express in your phone settings.</T>;
+  if (weak) return <T weight={600} tone={color.red}>Your phone can’t find your exact place. Move into the open, away from tall buildings.</T>;
+  return here ? null : <P>Finding your exact place. This takes a few seconds.</P>;
+}
 
 /** The empty ride back to the laundry after the last delivery. */
-function RideBack({ home, here, denied, onDone }: { home: RiderHome; here: Point | null; denied: boolean; onDone: () => void }) {
+function RideBack({ home, here, denied, weak, onDone }: { home: RiderHome; here: Point | null; denied: boolean; weak: Weak | null; onDone: () => void }) {
   const color = useColor();
   useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   const [following, setFollowing] = useState(true);
   const { laundry, vehicle } = home;
-  const way = alongRoads([...(here ? [here] : []), laundry], vehicle);
-  const markers: Marker[] = [shopMarker(home), ...(here ? [{ id: 'rider', kind: 'rider' as const, label: 'You', ...here }] : [])];
+  const way = useWay([...(here ? [here] : []), laundry], vehicle);
+  const markers: Marker[] = [{ ...shopMarker(home), ...(here && { note: timeLeft(way) }) }, ...(here ? [{ id: 'rider', kind: 'rider' as const, label: 'You', vehicle, ...way.start }] : [])];
   return (
-    <MapScreen map={<CampusMap markers={markers} line={way.points} dashed={!way.known} track follow={following} />}
-      over={<RideButton to={laundry.name} following={following} onChange={setFollowing} />}>
-      <Between><View style={{ flex: 1 }}><H1 size={26}>{`Back to ${laundry.name}`}</H1></View>{here && <Left here={here} to={laundry} way={way.points} vehicle={vehicle} />}</Between>
+    <MapScreen map={<CampusMap markers={markers} line={way.line} walks={way.walks} google={way.google} track follow={following} />}
+      over={<RideTop to={laundry.name} way={way} following={following} onChange={setFollowing} />}>
+      <Between><View style={{ flex: 1 }}><H1 size={26}>{`Back to ${laundry.name}`}</H1></View>{here && <Left way={way} />}</Between>
       {denied && <T weight={600} tone={color.red}>Turn on location for Laundry Express in your phone settings.</T>}
+      <PlaceNote here={here} denied={denied} weak={weak} />
+      {way.warning && <P>{way.warning}</P>}
       <Button title="I’m back" onPress={onDone} />
-      {!following && <Button kind="soft" title="Spoken directions in Google Maps" onPress={() => directions(laundry, vehicle)} />}
     </MapScreen>
   );
 }
@@ -261,9 +273,10 @@ function NewMessages({ chats, except = [] }: { chats: UnreadChat[]; except?: Tri
   ));
 }
 
-type RidingProps = { picked: string | null; setPicked: (key: string | null) => void; home: RiderHome; here: Point | null; denied: boolean; reload: () => Promise<void>; onDelivered: (t: Trip) => void };
-function Riding({ home, here, picked, setPicked, denied, reload, onDelivered }: RidingProps) {
+type RidingProps = { picked: string | null; setPicked: (key: string | null) => void; home: RiderHome; here: Point | null; denied: boolean; weak: Weak | null; reload: () => Promise<void>; onDelivered: (t: Trip) => void };
+function Riding({ home, here, picked, setPicked, denied, weak, reload, onDelivered }: RidingProps) {
   const color = useColor();
+  const { vehicle } = home;
   // A locked phone stops sending the rider's place.
   useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   useEffect(() => () => setPicked(null), [setPicked]);
@@ -279,6 +292,7 @@ function Riding({ home, here, picked, setPicked, denied, reload, onDelivered }: 
   const [trip] = stop.trips;
   const customer = useCustomerPlace(stop.atLaundry ? null : trip.id);
   const orders = home.trips.map((t) => t.id).sort().join();
+  const way = useWay([...(here ? [here] : []), stop.at], vehicle);
   const step = (t: Trip, p_step: string) => call('update_trip', { p_trip: t.id, p_step });
 
   if (!stop.atLaundry && trip.kind === 'pickup' && trip.arrived_at && !atMap) return <Collect key={trip.id} trip={trip} next={stops.find((s) => s.key !== trip.id)?.name ?? home.laundry.name} reload={reload} chats={chats} onBack={() => setAtMap(true)} onCollected={() => setFollowing(true)} />;
@@ -288,19 +302,20 @@ function Riding({ home, here, picked, setPicked, denied, reload, onDelivered }: 
   const drops = stop.trips.filter((t) => t.kind === 'pickup' && t.status === 'collected');
   const collects = stop.trips.filter((t) => t.kind === 'return');
   const markers: Marker[] = [
-    ...stops.map((s) => ({ id: s.key, kind: s.atLaundry ? 'shop' as const : 'home' as const, label: s.name, lat: s.at.lat, lng: s.at.lng })),
+    ...stops.map((s) => ({ id: s.key, kind: s.atLaundry ? 'shop' as const : 'home' as const, label: s.name, lat: s.at.lat, lng: s.at.lng, ...(here && s === stop && { note: timeLeft(way) }) })),
     ...(customer ? [{ id: 'customer', kind: 'person' as const, label: firstName(trip.student), ...customer }] : []),
-    ...(here ? [{ id: 'rider', kind: 'rider' as const, label: 'You', ...here }] : []),
+    ...(here ? [{ id: 'rider', kind: 'rider' as const, label: 'You', vehicle, ...way.start }] : []),
   ];
   const title = !stop.atLaundry ? (trip.kind === 'pickup' ? `Pick up at ${stop.name}` : `Return to ${stop.name}`) : drops.length ? `Drop off at ${stop.name}` : `Collect at ${stop.name}`;
-  const way = alongRoads([...(here ? [here] : []), stop.at], home.vehicle);
   return (
-    <MapScreen map={<CampusMap markers={markers} line={way.points} dashed={!way.known} track follow={following} />}
-      over={<RideButton to={stop.name} following={following} onChange={setFollowing} />}>
-      <Between><View style={{ flex: 1 }}><H1 size={26}>{title}</H1></View>{here && <Left here={here} to={stop.at} way={way.points} vehicle={home.vehicle} />}</Between>
+    <MapScreen map={<CampusMap markers={markers} line={way.line} walks={way.walks} google={way.google} track follow={following} />}
+      over={<RideTop key={stop.key} to={stop.name} way={way} following={following} onChange={setFollowing} />}>
+      <Between><View style={{ flex: 1 }}><H1 size={26}>{title}</H1></View>{here && <Left way={way} />}</Between>
       {denied && <T weight={600} tone={color.red}>Turn on location for Laundry Express so the customer can see you coming.</T>}
+      <PlaceNote here={here} denied={denied} weak={weak} />
+      {way.warning && <P>{way.warning}</P>}
       {customer && <P>{`${firstName(trip.student)} is showing you where they are. Look for them on the map.`}</P>}
-      {!following && !stop.atLaundry && !denied && !trip.arrived_at && <P>{`${firstName(trip.student)} sees you on their map while this app is open, not while you’re in Google Maps.`}</P>}
+      {!following && !stop.atLaundry && !denied && !trip.arrived_at && <P>{`${firstName(trip.student)} sees you on their map while this app is open.`}</P>}
       {home.trips.length > 1 && stops.length > 1 && <StopList stops={stops} at={stop.key} onPick={setPicked} />}
       <NewMessages chats={chats} except={stop.trips} />
       {!stop.atLaundry && <Student t={trip} chats={chats} sub={`Order ${trip.order_number}`} />}
@@ -322,7 +337,6 @@ function Riding({ home, here, picked, setPicked, denied, reload, onDelivered }: 
           <Button title="Collected, start ride" label={`Collected order ${t.order_number}`} busy={busy === t.id} onPress={() => run(t.id, async () => { await step(t, 'collected'); setFollowing(true); await reload(); })} />
         </View>
       ))}
-      {!following && <Button kind="soft" title="Spoken directions in Google Maps" onPress={() => directions(stop.at, home.vehicle)} />}
     </MapScreen>
   );
 }
@@ -330,13 +344,13 @@ function Riding({ home, here, picked, setPicked, denied, reload, onDelivered }: 
 /** Two orders at once: every stop in order, before setting off. */
 function YourRoute({ stops, here, orders, chats, vehicle, onStart }: { vehicle?: Vehicle | null; chats: UnreadChat[]; stops: Stop[]; here: Point | null; orders: number; onStart: () => void }) {
   const color = useColor();
+  const way = useWay([...(here ? [here] : []), ...stops.map((s) => s.at)], vehicle);
   const markers: Marker[] = [
     ...stops.map((s, i) => ({ id: s.key, kind: s.atLaundry ? 'shop' as const : 'home' as const, label: `${i + 1}. ${s.name}`, lat: s.at.lat, lng: s.at.lng })),
-    ...(here ? [{ id: 'rider', kind: 'rider' as const, label: 'You', ...here }] : []),
+    ...(here ? [{ id: 'rider', kind: 'rider' as const, label: 'You', vehicle, ...way.start }] : []),
   ];
-  const way = alongRoads([...(here ? [here] : []), ...stops.map((s) => s.at)], vehicle);
   return (
-    <MapScreen map={<CampusMap markers={markers} line={way.points} dashed={!way.known} />}>
+    <MapScreen map={<CampusMap markers={markers} line={way.line} walks={way.walks} google={way.google} />}>
       <Between><H1 size={28}>Your route</H1><Pill bg={color.peach}>{plural(orders, 'order')}</Pill></Between>
       <NewMessages chats={chats} />
       <StopList stops={stops} at={stops[0].key} />

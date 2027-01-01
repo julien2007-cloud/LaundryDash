@@ -16,8 +16,9 @@ import {
 } from '@/components/ui';
 import { useAuth, useProfile } from '@/lib/auth';
 import { useDraft } from '@/lib/draft';
-import { cedi, cediExact, firstName, itemCount, kg, plural, range, time, total } from '@/lib/format';
-import { rideMinutes, roadBetween } from '@/lib/roads';
+import { cedi, cediExact, duration, firstName, itemCount, kg, plural, range, time, total } from '@/lib/format';
+import { rideMinutes } from '@/lib/roads';
+import { useWay } from '@/lib/use-way';
 import { ask, call } from '@/lib/supabase';
 import type { Channel, Order, Point, RiderOnMap } from '@/lib/types';
 import { useUnreadChats } from '@/lib/use-chats';
@@ -122,18 +123,19 @@ function Coming({ o, reload }: Props) {
   const age = at?.place ? now - at.place.seen_at : 0;
   const fresh = at?.place && age < 120000 ? at.place : null;
   // While the rider is going to another stop first, a line to this place would be wrong.
-  const road = fresh && !fresh.other_stop_first ? roadBetween(point(fresh), point(o.hostel), fresh.vehicle) : null;
+  const way = useWay(fresh && !fresh.other_stop_first ? [point(fresh), point(o.hostel)] : [], fresh?.vehicle);
+  const minutes = fresh && duration(Math.max(1, fresh.minutes ?? (way.minutes && Math.round(way.minutes)) ?? rideMinutes(point(fresh), point(o.hostel), fresh.vehicle)));
   const markers: Marker[] = [
-    { id: 'home', kind: 'home', label: o.hostel.name, ...point(o.hostel) },
+    { id: 'home', kind: 'home', label: o.hostel.name, ...(minutes && { note: minutes }), ...point(o.hostel) },
     { id: 'shop', kind: 'shop', label: o.laundry.name, ...point(o.laundry) },
-    ...(fresh ? [{ id: 'rider', kind: 'rider' as const, label: 'Your rider', ...point(fresh) }] : []),
+    ...(fresh ? [{ id: 'rider', kind: 'rider' as const, label: 'Your rider', vehicle: fresh.vehicle, ...(way.start ?? point(fresh)) }] : []),
     ...(me.here && !me.far ? [{ id: 'me', kind: 'person' as const, label: 'You', ...me.here }] : []),
   ];
   return (
-    <MapScreen map={<CampusMap markers={markers} line={road?.points} track />} over={<Back onPress={home} />}>
+    <MapScreen map={<CampusMap markers={markers} line={way.line} walks={way.walks} google={way.google} track />} over={<Back onPress={home} />}>
       <Between>
         <View style={{ flex: 1 }}><H1 size={26}>{back ? 'Your clean clothes are on the way' : 'Your rider is on the way'}</H1></View>
-        {fresh && <Pill>{`${Math.max(1, fresh.minutes ?? rideMinutes(point(fresh), point(o.hostel), fresh.vehicle))} min`}</Pill>}
+        {minutes && <Pill>{minutes}</Pill>}
       </Between>
       <Steps at={back ? 3 : 0} />
       <Line />
@@ -143,6 +145,7 @@ function Coming({ o, reload }: Props) {
       <P>{`Meet your rider at the entrance of ${o.hostel.name}.`}</P>
       <ListRow left={<Square><Icon name="user" /></Square>} title="Share my location" sub="Only with this rider" right={<Toggle on={showMe} label="Share my location with this rider" onChange={setShowMe} />} />
       {showMe && me.denied && <T weight={600} tone={color.red}>Turn on location for Laundry Express in your phone settings.</T>}
+      {showMe && !me.denied && me.weak && <P>{me.weak === 'rough' ? 'Your phone only gives a rough place. Turn on Precise location for Laundry Express in your phone settings.' : 'Your phone can’t find your exact place. It works best in the open.'}</P>}
       {me.here && !me.far && <P>Keep this page open so your rider can find you.</P>}
       {me.far && <P>{`You’re more than 1 km from ${o.hostel.name}, so your rider can’t see you yet.`}</P>}
       {!back && <ConfirmButton title="Cancel order" confirm="Yes, cancel this order" busy={busy === 'cancel'} onPress={() => run('cancel', async () => { await call('cancel_order', { p_order: o.id }); await reload(); })} />}
